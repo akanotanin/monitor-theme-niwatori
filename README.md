@@ -3,7 +3,7 @@
 <p align="center"><strong>把 Monitor 的实时监控数据做成一座可玩的 3D 小鸡农场。</strong></p>
 
 <p align="center">
-  <a href="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml"><img src="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml"><img src="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
 </p>
 
 <p align="center">
@@ -43,7 +43,7 @@
 | 没有 WebGL2 / 3D 起不来 | 自动降级为探针列表（同一套数据层 + HUD，不下载 3D 引擎）；深链、`Tab` / `Esc`、图表都还在 |
 | 省流量 | `?lite=1` 或 Save-Data：DPR 锁 1、关阴影、跳过纯装饰模型；关键替换模型照旧 |
 | 减弱动态效果 | 停羽毛、扬尘、鸭子 / 蝴蝶 / 鸟 / 云 / 风车；玩家与鸡的动作不变 |
-| 反代到子路径（`/monitor/`） | 不支持：`<base href="/">` 要求主题挂在站点根目录 |
+| 子路径部署 | 不支持反代到 `/monitor/`：`<base href="/">` 要求主题挂在站点根目录 |
 
 > 每次打开都会有一次 304 往返：hub 对外部主题的静态文件是 `no-cache` + ETag（hub 的策略，不是主题漏配）。
 
