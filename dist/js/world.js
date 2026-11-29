@@ -1351,7 +1351,10 @@ function buildGroundDetails(scene) {
   }
 }
 
-export function buildScene(renderer) {
+export function buildScene(renderer, opts = {}) {
+  // lite：省流量档（关阴影）；calm：prefers-reduced-motion（停装饰动效，玩家/鸡的动作不归这里管）
+  const lite = !!opts.lite;
+  const calm = !!opts.calm;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfe0f2);
   scene.fog = new THREE.Fog(0xcfe7f5, 48, 120);
@@ -1381,7 +1384,7 @@ export function buildScene(renderer) {
   scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
   sun.position.set(24, 34, 12);
-  sun.castShadow = true;
+  sun.castShadow = !lite;
   // 窄屏（手机）上阴影贴图降一档：2048² 的阴影 pass 在手机上很贵，1024² 在手机尺寸下几乎看不出差别
   let shadowSize = innerWidth < 760 ? 1024 : 2048;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -1394,7 +1397,7 @@ export function buildScene(renderer) {
   if ('intensity' in sun.shadow) sun.shadow.intensity = 0.55;
   scene.add(sun);
 
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !lite;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const sky = buildSky(scene);
@@ -1878,6 +1881,9 @@ export function buildScene(renderer) {
 
   let tt = 0;
   const update = (dt) => {
+    // 减弱动态效果：鸭子/蝴蝶/鸟/云/风车水车全部停住（玩家、鸡、相机的动作不归这里，
+    // 照旧）。风车停转时叶片停在初始角度，不会出现半截旋转。
+    if (calm) return;
     tt += dt;
     for (const d of ducks) {
       d.a += dt * d.sp;

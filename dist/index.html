@@ -9,17 +9,36 @@
 <meta name="theme-color" content="#7ec850">
 <title>Monitor</title>
 <meta name="description" content="极简探针（Monitor）主题：把实时监控数据做成一座可玩的 3D 小鸡农场。" />
+<!-- 分享卡片：主题是个人站的门面，转发到聊天工具时至少要有标题和一句说明（没有配图就不放 og:image，
+     免得每个安装包都多带一张大图）。站名由 hub 改的是 <title>，这几条保持主题自己的文案。 -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Monitor · 3D 小鸡农场" />
+<meta property="og:description" content="把实时监控数据做成一座可玩的 3D 小鸡农场；浏览器没有 WebGL2 时自动退回探针列表。" />
+<meta name="twitter:card" content="summary" />
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=1.0.22">
-<link rel="stylesheet" href="./theme.css?v=1.0.22">
+<link rel="stylesheet" href="./style.css?v=1.0.23">
+<link rel="stylesheet" href="./theme.css?v=1.0.23">
 <!-- 首屏关键资源提前建连/预取：3D 引擎是最大的单个文件（671 KB），
-     main.js 要等 theme-boot 的两次 fetch 之后才 import 它 —— 不 preload 的话这段时间网络空转。
-     只给 three 加：它被所有模块共享，且体积最大、收益最确定。 -->
-<link rel="modulepreload" href="./vendor/three.module.min.js">
+     main.js 要等 theme-boot 的两次 fetch 之后才 import 它 —— 不预热的话这段时间网络空转。
+     ★ 只在真的支持 WebGL2 时才预取：没有 WebGL2 的访客会被 theme-boot 降级到「列表模式」，
+       那条路径不需要 three —— 无条件预取等于白下 671 KB，正好抵消了降级省下的流量。
+       用内联脚本是因为 preload 必须在第一个 module 执行前就发出去（模块是 defer 的）。 -->
+<script>
+  try {
+    var gl = document.createElement('canvas').getContext('webgl2');
+    if (gl) {
+      try { gl.getExtension('WEBGL_lose_context').loseContext(); } catch (e) { /* 释放失败不影响 */ }
+      var l = document.createElement('link');
+      l.rel = 'modulepreload';
+      l.href = './vendor/three.module.min.js';
+      document.head.appendChild(l);
+    }
+  } catch (e) { /* 探测失败就当没有 WebGL2：农场起不来会走列表降级 */ }
+</script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
-<script type="module" src="./js/theme-boot.js?v=1.0.22"></script>
+<script type="module" src="./js/theme-boot.js?v=1.0.23"></script>
 </head>
 <body>
 <div id="app"></div>

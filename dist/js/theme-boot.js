@@ -22,7 +22,7 @@ let load = null;
 if (typeof document !== 'undefined') {
   try {
     // ★ 用 await import 会等模块图，但它只有一个文件、没有依赖，实际只多一次往返
-    const mod = await import('./loading.js?v=1.0.22');
+    const mod = await import('./loading.js?v=1.0.23');
     load = mod.mount();
   } catch (err) {
     console.warn('[niwatori] 载入动画未启动', err);
@@ -226,7 +226,7 @@ async function start() {
 
   // 主题文件在升级瞬间可能还没全部就位（或 CDN 缓存了短暂 404）：
   // 动态 import 重试 3 次；theme-shell 失败不锁农场，避免「农场没启动」整页报错。
-  const V = '1.0.22';
+  const V = '1.0.23';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function load(path, tries = 3) {
     let last;
@@ -241,6 +241,44 @@ async function start() {
     throw last;
   }
 
+  // 3D 起不来（没有 WebGL2 / main.js 崩了）时的统一出口：先试列表降级，再退锁屏。
+  const enterListOnly = (noGL, msg) => finish(async () => {   // 先演完收尾再换界面，别让两层幕布叠在一起
+    dropCurtain();
+    // ★ 3D 起不来不等于整站不可用：先试「无 3D 的列表降级」（只依赖数据层 + HUD，
+    //   两者都不引 three）。访客来这个站要看的是服务器在不在 —— 没有农场也该看得到。
+    //   连降级都起不来（模块缺失/数据层崩溃）才回锁屏，别把人困在空白页上。
+    try {
+      const mod = await load('./list-only.js');
+      if (typeof mod.bootListOnly === 'function') {
+        await mod.bootListOnly(noGL ? 'WebGL2 不可用' : msg);
+        return;
+      }
+    } catch (e2) {
+      console.error('[theme] 列表降级没有启动，改用锁屏：', e2);
+    }
+    lockScreen({
+      title: noGL ? '这台浏览器没有可用的 WebGL2' : '农场没有启动',
+      body: noGL
+        ? '主题的 3D 农场需要 WebGL2。请先开启浏览器的「使用图形加速功能」并重启，更新显卡驱动，或换用最新版 Chrome / Edge；远程桌面或虚拟机请在宿主机启用 GPU。地址栏打开 chrome://gpu（Edge 为 edge://gpu）可查看 WebGL 状态。'
+        : `浏览器没能加载 3D 场景。${msg}`,
+      login: false,
+    });
+  });
+
+  // 先探一次 WebGL2：没有的话没必要先把 671 KB 的 three 下下来、再让它抛错 ——
+  // 直接走列表降级，省下的流量正好是这条路径存在的意义。
+  // 探针拿到上下文后立刻 loseContext()，别占着浏览器那十几个上下文名额。
+  const webgl2 = (() => {
+    try {
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2');
+      if (!gl) return false;
+      try { gl.getExtension('WEBGL_lose_context')?.loseContext?.(); } catch { /* 释放失败不影响判定 */ }
+      return true;
+    } catch { return false; }
+  })();
+  if (!webgl2) { enterListOnly(true, 'WebGL2 不可用'); return; }
+
   try {
     await load('./main.js');
   } catch (e) {
@@ -248,16 +286,7 @@ async function start() {
     const msg = String((e && e.message) || e);
     // Three.js r169 只支持 WebGL2：把「没有上下文」翻成能照着做的提示，别只甩一行英文。
     const noGL = /webgl/i.test(msg);
-    finish(() => {                              // 先演完收尾再上锁屏，别让两层面板叠在一起
-      dropCurtain();
-      lockScreen({
-        title: noGL ? '这台浏览器没有可用的 WebGL2' : '农场没有启动',
-        body: noGL
-          ? '主题的 3D 农场需要 WebGL2。请先开启浏览器的「使用图形加速功能」并重启，更新显卡驱动，或换用最新版 Chrome / Edge；远程桌面或虚拟机请在宿主机启用 GPU。地址栏打开 chrome://gpu（Edge 为 edge://gpu）可查看 WebGL 状态。'
-          : `浏览器没能加载 3D 场景。${msg}`,
-        login: false,
-      });
-    });
+    enterListOnly(noGL, msg);
     return;
   }
 

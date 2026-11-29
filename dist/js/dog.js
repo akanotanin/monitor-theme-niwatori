@@ -7,18 +7,11 @@
 // 对外接口与 Goose/Npc 一致（pos / st / update / pushBuf / setRemote / dispose / addTo），
 // 模型挂在 `chicken` 上：main.js 里 npc.chicken.* 的老路径（射线点选、名牌淡出、手机点击球）直接可用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.0.22';
-import { cloneModel } from './glb-models.js?v=1.0.22';
-
-// 与联机服（server/farm_server.py，不在本仓库）的 DOG_* 必须一致
-export const DOG = {
-  name: '🐕 看门狗',
-  sense: 8.0,      // 发现暴躁鸡 / 大白鹅的距离（它只守鸡舍门口这一片）
-  biteR: 1.35,     // 咬的距离
-  dmg: 9,          // 每口伤害
-  cd: 1.1,         // 咬的冷却
-  run: 4.2,        // 追的速度
-};
+import { sample, push } from './interp.js?v=1.0.23';
+import { cloneModel } from './glb-models.js?v=1.0.23';
+// 数值表在 creatures.js（hud.js 也用，但它不必为了几个数字加载 three）
+import { DOG } from './creatures.js?v=1.0.23';
+export { DOG };
 
 const DOG_ID = 'farm-dog-723730';   // 见 js/glb-models.js
 const LOAD_TIMEOUT = 7000;

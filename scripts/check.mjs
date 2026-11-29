@@ -32,6 +32,7 @@ const text = (v) => (typeof v === 'string' ? v : v && (v['zh-CN'] || v.en || Obj
 const REQUIRED_JS = [
   'theme-boot.js', 'theme-shell.js', 'solo.js', 'main.js', 'config.js',
   'data.js', 'komari.js', 'hud.js', 'npc.js', 'goose.js', 'dog.js', 'world.js', 'chicken.js',
+  'creatures.js', 'prefs.js', 'list-only.js',
 ];
 
 // ---------- theme.json ----------
@@ -510,6 +511,38 @@ if (manifest?.version) {
 // ---------- 输出 ----------
 const size = (p) => stat(p).then((s) => s.size).catch(() => 0);
 const total = await size(join(ROOT, 'theme.json')) + await size(join(ROOT, 'preview.png'));
+
+// ---------- 资产预算：体积只会慢慢长，得有人拦 ----------
+// 1.0.20 把首屏从 5.81 MB 压到 4.68 MB，但「变好」没有任何门禁锁住 ——
+// 下一次换模型（比如现在那只 1.35 MB 的狗，其中 880 KB 是动画）很容易把省下的吃回去。
+// 阈值按 1.0.22 的实测值留一点余量；超了就说明这一版要重新议价，而不是默默发出去。
+{
+  const MB = 1024 * 1024;
+  const LIMIT = {
+    models: 5.6 * MB,      // 29 个 GLB 合计（1.0.22：5.38 MB）
+    model: 1.45 * MB,      // 单个 GLB（1.0.22：farm-dog 1.32 MB）
+    three: 0.70 * MB,      // 官方 min 构建（1.0.22：0.66 MB）
+    flags: 0.15 * MB,      // 250 面国旗（1.0.22：0.07 MB；文件都很小，别塞整张大图进来）
+  };
+  const mb = (n) => (n / MB).toFixed(2);
+  const modelDir = join(DIST, 'vendor/models');
+  let modelTotal = 0;
+  let biggest = { name: '', size: 0 };
+  for (const f of (await readdir(modelDir)).filter((n) => n.endsWith('.glb'))) {
+    const s = await size(join(modelDir, f));
+    modelTotal += s;
+    if (s > biggest.size) biggest = { name: f, size: s };
+  }
+  const threeSize = await size(join(DIST, 'vendor/three.module.min.js'));
+  const flagSize = await dirSize(join(DIST, 'vendor/flags'));
+
+  if (modelTotal > LIMIT.models) err(`模型合计 ${mb(modelTotal)} MB 超过预算 ${mb(LIMIT.models)} MB（1.0.22 是 5.38 MB；换模型前先压）`);
+  if (biggest.size > LIMIT.model) err(`单个模型 ${biggest.name} ${(biggest.size / 1024).toFixed(0)} KB 超过预算 ${(LIMIT.model / 1024).toFixed(0)} KB`);
+  if (threeSize > LIMIT.three) err(`three.js ${(threeSize / 1024).toFixed(0)} KB 超过预算 ${(LIMIT.three / 1024).toFixed(0)} KB（换成了 dev 构建？）`);
+  if (flagSize > LIMIT.flags) err(`国旗 ${mb(flagSize)} MB 超过预算 ${mb(LIMIT.flags)} MB（多了非国旗文件？）`);
+  ok(`资产预算：模型 ${mb(modelTotal)} MB（最大 ${biggest.name} ${(biggest.size / 1024).toFixed(0)} KB）· three ${(threeSize / 1024).toFixed(0)} KB · 国旗 ${mb(flagSize)} MB`);
+}
+
 notes.unshift(`主题：${text(manifest?.name)}  v${manifest?.version}  (short: ${manifest?.short})`);
 notes.unshift(`dist 体积：${((await dirSize(DIST)) / 1024 / 1024).toFixed(2)} MB；包根文件：${(total / 1024).toFixed(0)} KB`);
 

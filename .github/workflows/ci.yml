@@ -1,0 +1,54 @@
+# 每次 push / PR 都跑的门禁：静态自检、脱敏、打包可复现、无 3D 降级。
+#
+# 为什么要有 CI：仓库里的 check / check:leaks / check-nogl 原本只在本机手动跑，
+# 而「本机全绿」和「干净 clone 出来也绿」是两件事 —— Linux 上的路径大小写、CRLF、
+# 没被 git add 的文件、打包时的临时文件，都只有换一台机器才会现形。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # check-leaks 会扫全部提交信息（作者邮箱 / 本机路径），浅克隆会让它扫不全
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 自检 + 脱敏
+        run: npm run check
+      - name: 打包可复现（两次 SHA-256 必须一致）
+        run: |
+          npm run package
+          sha256sum release/theme.tar.gz > /tmp/pack-a.sha
+          rm -rf release
+          npm run package
+          sha256sum release/theme.tar.gz > /tmp/pack-b.sha
+          diff -u /tmp/pack-a.sha /tmp/pack-b.sha
+          cat /tmp/pack-b.sha
+
+  # 没有 WebGL2 的访客也应该看到探针列表（1.0.23 的降级路径）。
+  # 不需要 GPU：脚本自己起一个禁掉 WebGL 的 headless Chrome。
+  nogl:
+    runs-on: ubuntu-latest
+    env:
+      # ubuntu-latest 预装 google-chrome；脚本默认路径是 Windows 的 Chrome
+      CHROME: google-chrome
+      CDP_PORT: 9334
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 起假 hub
+        run: |
+          node scripts/mock-hub.mjs --port 18099 &
+          sleep 2
+      - name: 无 WebGL 降级
+        run: npm run check:nogl

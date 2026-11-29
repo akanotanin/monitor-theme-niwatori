@@ -1,18 +1,19 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.0.22';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.0.22';
-import { Chicken } from './chicken.js?v=1.0.22';
-import { Npc } from './npc.js?v=1.0.22';
-import { Goose, GOOSE } from './goose.js?v=1.0.22';
-import { Dog, DOG } from './dog.js?v=1.0.22';
-import { Hud } from './hud.js?v=1.0.22';
-import { Net } from './net.js?v=1.0.22';
-import { SoloFarm } from './solo.js?v=1.0.22';
-import { Feathers, Dust } from './feathers.js?v=1.0.22';
-import { Sfx } from './sfx.js?v=1.0.22';
-import { decorate } from './models.js?v=1.0.22';
-import * as CFG from './config.js?v=1.0.22';
+import { Farm, CONF } from './data.js?v=1.0.23';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.0.23';
+import { Chicken } from './chicken.js?v=1.0.23';
+import { Npc } from './npc.js?v=1.0.23';
+import { Goose, GOOSE } from './goose.js?v=1.0.23';
+import { Dog, DOG } from './dog.js?v=1.0.23';
+import { Hud } from './hud.js?v=1.0.23';
+import { Net } from './net.js?v=1.0.23';
+import { SoloFarm } from './solo.js?v=1.0.23';
+import { Feathers, Dust } from './feathers.js?v=1.0.23';
+import { Sfx } from './sfx.js?v=1.0.23';
+import { decorate } from './models.js?v=1.0.23';
+import { LITE, CALM } from './prefs.js?v=1.0.23';
+import * as CFG from './config.js?v=1.0.23';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -26,15 +27,16 @@ const THEME = (typeof window !== 'undefined' && window.CP_THEME) || {};
 if (THEME.siteName) document.title = THEME.siteName;
 
 // ---------- 渲染 ----------
+// 省流量档（prefs.js）：DPR 锁 1、关阴影；装饰模型由 models.js 在看到同一个标记后跳过下载。
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.setPixelRatio(LITE ? 1 : Math.min(2, devicePixelRatio || 1));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('app').appendChild(renderer.domElement);
 const canvas = renderer.domElement;
 
-const world = buildScene(renderer);
+const world = buildScene(renderer, { lite: LITE, calm: CALM });
 const { scene, camera } = world;
 
 // 光照预设：URL ?light=dusk 最优先（调试/截图用）；其次是主题设置（day / dusk / auto），
@@ -47,14 +49,25 @@ function initialLight() {
 let lightMode = initialLight();
 world.setLighting(lightMode);
 
-const feathers = new Feathers(scene);   // 被啄掉毛的羽毛粒子池
-const dust = new Dust(scene);           // 扇翅 / 落地扬尘
+const feathers = new Feathers(scene, { calm: CALM });   // 被啄掉毛的羽毛粒子池（减弱动效时不建池）
+const dust = new Dust(scene, { calm: CALM });           // 扇翅 / 落地扬尘
 const sfx = new Sfx();                  // WebAudio 合成音效（首次点击/按键时才启动）
 // 主题设置「音效」默认关的话，先静音；M 键随时可切，访客的切换只活在本页。
 if (THEME.sound === false) sfx.muted = true;
 
 const farm = new Farm();
 const hud = new Hud(farm);
+// 图形上下文丢失/恢复：three 自己会 preventDefault，并在恢复后重建 GL 状态；但它只往控制台
+// 打一行英文，页面在这几秒里是一张定格画面 —— 补一条播报，恢复后把帧时钟拨正（别把丢失的
+// 时间算成一帧 dt）。移动端切后台 / GPU reset / 驱动 TDR 都会走这里。
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  hud.banner('图形上下文丢失，正在恢复…', 6000);
+}, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  lastT = performance.now();
+  hud.banner('图形已恢复', 1800);
+}, false);
 // 管理后台入口：前端不假设「这站一定挂在 monitor hub 上」—— 探测一次同域 /admin，
 // 404 就把它藏掉（挂到没有后台的站点上时别给人一个死链）；403/401 说明后台在、只是不让进，照常显示。
 // 哪吒的后台是 /dashboard（且可能不在农场这个域名下），没有可对应的同源入口 → 直接藏掉。
@@ -1226,9 +1239,10 @@ addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   // ★ 跟着窗口刷新 pixelRatio / 阴影贴图档位：从 2x 屏拖到 1x 屏（或反之）时
   //   以前一直按启动时的 dpr 渲染 —— 1x 屏幕上白渲 4 倍像素，手机转横屏仍是窄屏的 1024² 阴影。
-  renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+  renderer.setPixelRatio(LITE ? 1 : Math.min(2, devicePixelRatio || 1));
   renderer.setSize(innerWidth, innerHeight);
-  world.resize(innerWidth < 760 ? 1024 : 2048);
+  // 关掉阴影的档位没有阴影贴图要换：不调 world.resize，省掉一次 mapSize 变更与纹理释放
+  if (!LITE) world.resize(innerWidth < 760 ? 1024 : 2048);
 });
 
 // ---------- 操作说明（底部中置一条，桌面/手机文案不同）----------
@@ -1268,6 +1282,7 @@ const showWorld = () => {
       //   否则幕布淡出后访客会看到一片空农场，没有任何读数与入口。
       //   放在这里而不是更早：载入期间那块像素动画要独占画面。
       document.body.classList.add('ready');
+      if (LITE) hud.banner('省流量模式：已关闭阴影与装饰模型', 3400);
       // ★ 揭幕后显式释放载入动画：resize 监听、pointerdown 监听、闭包里的 4 个 Path2D
       //   + 池子（约 1.7 MB）都会一直挂在 window 上 —— 幕布元素被 remove 了也照样活着。
       //   以前只 remove 元素、不调 dispose，每次转屏都会往已摘除的 canvas 重绘一轮。
@@ -1287,7 +1302,7 @@ const showWorld = () => {
 // 精细模型始终开启：模型随包分发，没有后台开关。个别模型拉不到时 decorate 会把对应自建版放出来。
 // ⚠ 不要延迟：模型从 models.js 起就在下载，首帧画完立刻换（原来 setTimeout 1400ms
 //   会让"自建道具"多挂一秒多，用户看到的就是"先进来是旧模型、过几秒才变新的"）。
-const run = () => decorate(world, scene, groundHeight).then((n) => {
+const run = () => decorate(world, scene, groundHeight, { lite: LITE }).then((n) => {
   if (n) console.info(`[models] ${n} 个精细模型已替换自建道具`);
   showWorld();
 }).catch(() => { world.showAllFallbacks(); showWorld(); });

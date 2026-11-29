@@ -1,0 +1,48 @@
+# 打 tag（v1.0.23）时自动打包并开一个**草稿** release。
+#
+# 为什么是草稿而不是直接发布：发布说明一直由人写（每个版本都有「变更 / 验证 / 安装」三段），
+# 自动发布会把一段 generate-notes 顶上去。草稿把 tar.gz 和 sha256 先挂好，人补完说明再点发布；
+# 打错了 tag 也只删草稿，不会惊动站长的「从 GitHub 更新」。
+name: release-draft
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: tag 必须和 theme.json 的版本一致
+        run: |
+          node -e '
+            const v = require("./theme.json").version;
+            const tag = process.env.GITHUB_REF_NAME;
+            if ("v" + v !== tag) {
+              console.error(`tag=${tag}，theme.json=${v}：先跑 npm run bump ${tag.slice(1)} 再打 tag`);
+              process.exit(1);
+            }
+          '
+      - name: 自检 + 打包
+        run: |
+          npm run check
+          npm run package
+          sha256sum release/*.tar.gz
+      - name: 开草稿 release（挂包与 sha256）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            release/*.tar.gz release/*.sha256 \
+            --draft \
+            --title "niwatori ${GITHUB_REF_NAME#v}" \
+            --generate-notes

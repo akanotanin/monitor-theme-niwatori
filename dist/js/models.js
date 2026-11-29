@@ -8,8 +8,9 @@
 //   这批模型的长边在 +z，我们的道具长边在 +x，所以需要 +90° 的朝向修正。
 
 import * as THREE from 'three';
-import { MODEL_IDS } from './model-ids.js?v=1.0.22';
-import { loadModel, cloneModel } from './glb-models.js?v=1.0.22';
+import { MODEL_IDS } from './model-ids.js?v=1.0.23';
+import { loadModel, cloneModel } from './glb-models.js?v=1.0.23';
+import { LITE } from './prefs.js?v=1.0.23';
 
 
 export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器真的拿到了新代码
@@ -118,24 +119,29 @@ async function loadOne(id, timeout) {
   return cloneModel(id, timeout);
 }
 
-// 立刻开跑（不 await）：清单在 js/model-ids.js。精细模型始终开启，没有省流开关。
+// 立刻开跑（不 await）：清单在 js/model-ids.js。省流量档（prefs.js → ?lite=1 / Save-Data）
+// 只跳过第二排的纯装饰，**关键替换**照旧 —— 拖拉机/鸡舍/水井这些是第一眼的一部分。
 // ★ 分两批：PLAN 需要的先下（它们决定「第一眼是不是旧道具」），DECOR 的 12 个纯装饰
 //   等首帧空闲了再下 —— 一起抢带宽只会让关键模型更晚到（审查 H-1）。
 for (const id of EAGER_IDS) loadModel(id).catch(() => {});
-const pumpIdle = () => {
-  const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
-  idle(() => { for (const id of IDLE_IDS) loadModel(id).catch(() => {}); }, { timeout: 3000 });
-};
-pumpIdle();
+if (!LITE) {
+  const pumpIdle = () => {
+    const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
+    idle(() => { for (const id of IDLE_IDS) loadModel(id).catch(() => {}); }, { timeout: 3000 });
+  };
+  pumpIdle();
+}
 
 
 /**
- * 把 PLAN 里的道具逐个换成 精细模型，再摆上 DECOR。
+ * 把 PLAN 里的道具逐个换成 精细模型，再摆上 DECOR（省流量档不摆）。
  * 自建版在 world.js 里是**先藏起来的**（不让人先看到"旧模型"）；这里换成功就保持隐藏，
  * 换不上（超时/被墙）就把那个自建版放出来，位置不会空着。返回成功数量。
  */
 export async function decorate(world, scene, groundHeight, opts = {}) {
   const timeout = opts.timeout || 7000;
+  // 没传就跟随 prefs.js：省流量档只跳过 DECOR（芦苇/睡莲/小船/邻居小屋），关键替换照旧
+  const lite = opts.lite === undefined ? LITE : !!opts.lite;
   let ok = 0;
 
   const swapJobs = PLAN.map((p) => [p.id, p.key, async () => {
@@ -150,7 +156,7 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
     });
     scene.add(g);
   }]);
-  const decorJobs = DECOR.map((p) => [p.id, null, async () => {
+  const decorJobs = lite ? [] : DECOR.map((p) => [p.id, null, async () => {
     const g = await loadOne(p.id, timeout);
     place(g, p.x, p.z, p.yaw, p.s, groundHeight, p.dy || 0);
     g.userData.pf = p.id;

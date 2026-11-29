@@ -8,21 +8,11 @@
 // 并且把模型挂在 `chicken` 上：main.js 里那些 npc.chicken.* 的老路径（射线点选、羽毛颜色、
 // 名牌远处淡出、手机上放大点击球）不用改就能用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.0.22';
-
-// 与联机服（server/farm_server.py，不在本仓库）的 GOOSE_* 必须一致——
-// 客户端只在"详情卡片给玩家看的说明文字"里用它们，判定全在服务端。
-export const GOOSE = {
-  name: 'NPC·大白鹅',
-  maxHp: 60,
-  chaseR: 2.5,     // 领地半径：走进这个圈才会被追
-  leash: 6.5,      // 追出这么远就放弃
-  peckR: 1.15,     // 追到这么近就啄
-  dmg: 6,          // 每口伤害
-  cd: 1.2,         // 啄击冷却
-  fleeT: 2.2,      // 被啄之后跑多久
-  baseScale: 1.25, // 源站大白鹅的 group.scale（鸡是 1.18）
-};
+import { sample, push } from './interp.js?v=1.0.23';
+// 数值表在 creatures.js：hud.js 也要用，但它不该为了几个数字把 three 拖进来。
+// 这里 re-export，`import { GOOSE } from './goose.js'` 的调用方（main.js 等）不用改。
+import { GOOSE } from './creatures.js?v=1.0.23';
+export { GOOSE };
 
 const WHITE = 0xfafafa, ORANGE = 0xe08a2b, DARK = 0x1a1a1a;
 const PECK_ANIM = 0.35;        // 啄击动作时长（与鸡一致）

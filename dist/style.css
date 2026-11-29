@@ -40,6 +40,24 @@ body.ld-ready #boot .ld-tip{opacity:1}
 body.ready #hud{opacity:1;visibility:visible;
   transition:opacity .34s ease .1s, visibility 0s}
 body.is-locked #hud{opacity:0;visibility:hidden;transition:none}   /* 锁屏时别让 HUD 闪一下 */
+
+/* ---------- 无 3D 降级（js/list-only.js）：只留顶栏读数 + 探针列表 ---------- */
+/* 3D 起不来时农场画布/幕布/血量卡/啄倒榜/操作提示/触屏按钮都没有意义，收起来。
+   「暴躁鸡」留着：它仍然是数据（CPU/内存超阈值的机器数）；「访客」藏掉（没有联机，写「1 鸡」只会让人困惑）。 */
+body.no-3d #app,body.no-3d #boot,body.no-3d #me,body.no-3d #board,
+body.no-3d #hint,body.no-3d #touch{display:none}
+body.no-3d #topbar .stat.dim{display:none}
+#no3d{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;
+  width:min(420px,86vw);padding:18px 20px;border-radius:14px;text-align:center;
+  background:var(--glass);backdrop-filter:blur(6px);box-shadow:0 10px 30px rgba(0,0,0,.25);
+  pointer-events:auto}
+#no3d b{display:block;font-size:16px;margin-bottom:6px;color:var(--accent)}
+#no3d p{margin:0 0 14px;font-size:13px;line-height:1.6;color:#e8f0da}
+#no3d button{font:inherit;font-weight:700;color:#2f4520;background:var(--accent);
+  border:0;border-radius:9px;padding:9px 16px;cursor:pointer}
+#no3d button:hover{filter:brightness(1.06)}
+#no3d button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
 #hud button{pointer-events:auto}
 /* HUD 的卡片/提示要自己接住事件：否则触摸/点击会穿透到 canvas，变成“点选场上的鸡/锁定视角” */
 #topbar,#me,#hint,#feed,#banner{pointer-events:auto}
