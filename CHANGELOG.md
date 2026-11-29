@@ -29,6 +29,8 @@
   发布说明仍由人补，打错 tag 只删草稿。
 - `check.mjs` 增加资产预算：模型合计 / 单模型 / three / 国旗，把 1.0.22 的体积锁住
   （1.0.20 好不容易省下的 1.1 MB，之前没有任何门禁防回去）。
+- `package.mjs` 把 gzip 头的 OS 字节固定为 255：Windows 本机与 Linux CI 打出的包
+  内容一样、哈希却不同（zlib 按平台写 0/3），跨平台对账从此成立。
 - `npm run bump <版本>`：一次改齐 theme.json / package.json / theme-boot 的 `V` /
   全部模块的 `?v=` / README 包名，改完自动跑 check。
 - `npm run check:nogl`：新增的无 3D 降级验收（10 项，自带禁 WebGL 的 headless Chrome）。

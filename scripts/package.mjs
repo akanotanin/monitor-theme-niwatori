@@ -146,6 +146,10 @@ for (const f of files) {
 }
 parts.push(Buffer.alloc(BLOCK * 2, 0));
 const tarball = gzipSync(Buffer.concat(parts), { level: 9 });
+// ★ gzip 头的第 9 字节是「OS」：zlib 按运行平台写 0（FAT）/ 3（Unix）……
+//   同一份源码在 Windows 本机与 Linux CI 上打出来的包，内容一模一样、哈希却不同。
+//   固定成 255（unknown）后，跨平台构建也能用哈希互相对账（1.0.23 的 CI 对账发现的）。
+tarball[9] = 255;
 
 // ---------- 落盘 + 版本化副本 + sha256 ----------
 const outDir = join(ROOT, 'release');
