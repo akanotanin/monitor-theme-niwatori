@@ -115,8 +115,12 @@ async function main() {
   check('这套 Chrome 确实没有 WebGL2（测试前提）', noGL === true);
 
   // 1) 进入列表降级
+  // ★ 分两步等：body.no-3d 是 theme-boot 立刻置上的，但卡片要等第一轮 /api/nodes 回来
+  //   （Hub 的 CI runner 比本机慢，100 ms 时列表还是空的 —— 只等 no-3d 会把「数据没到」
+  //   误判成「降级没渲染列表」）。
   let state = null;
-  for (let i = 0; i < 120; i++) {
+  let seenNo3d = false;
+  for (let i = 0; i < 160; i++) {
     await sleep(100);
     state = await ev(`(() => ({
       no3d: document.body.classList.contains('no-3d'),
@@ -126,9 +130,10 @@ async function main() {
       open: !!document.querySelector('#plist:not(.hidden)'),
       title: document.title,
     }))()`).catch(() => null);
-    if (state && state.no3d) break;
+    if (state && state.no3d) seenNo3d = true;
+    if (seenNo3d && state && state.open && state.cards > 0) break;
   }
-  check('没有 WebGL2 时进的是列表降级，不是锁屏', !!state && state.no3d && !state.lock, state && { no3d: state.no3d, lock: state.lock });
+  check('没有 WebGL2 时进的是列表降级，不是锁屏', seenNo3d && !state.lock, state && { no3d: state.no3d, lock: state.lock });
   check('列表自动打开且有卡片', !!state && state.open && state.cards > 0, state && { open: state.open, cards: state.cards });
   check('标题改成了探针列表', !!state && /探针列表/.test(state.title), state && state.title);
 
