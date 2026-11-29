@@ -1,19 +1,19 @@
-# niwatori
+<h1 align="center">niwatori</h1>
 
-**把 Monitor 的实时监控数据做成一座可玩的 3D 小鸡农场。**
-
-<p align="center">
-  <img src="preview.png" width="880" alt="niwatori：3D 小鸡农场与探针列表">
-</p>
+<p align="center"><strong>把 Monitor 的实时监控数据做成一座可玩的 3D 小鸡农场。</strong></p>
 
 <p align="center">
   <a href="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml"><img src="https://github.com/akanotanin/monitor-theme-niwatori/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
-每台服务器在场上是一只**探针鸡**：头顶国旗，脚边是 CPU / 内存双环。每个 ping 探测任务是一只**网站鸡**。
-点开任意一只、或按 `Tab`，就是原本那份探针面板 —— 农场是门面，数据还是数据。
+<p align="center">
+  <img src="preview.png" width="880" alt="niwatori：3D 小鸡农场与探针列表">
+</p>
 
-## 有什么
+每台服务器在场上是一只**探针鸡**：头顶国旗，脚边是 CPU / 内存双环。每个 ping 探测任务是一只**网站鸡**。
+点开任意一只（或按 `Tab`）就是原本那份探针面板 —— 农场是门面，数据还是数据。
+
+## 能做什么
 
 | 页面 | 内容 |
 | --- | --- |
@@ -41,11 +41,11 @@
 | 遇到 | 主题怎么办 |
 | --- | --- |
 | 没有 WebGL2 / 3D 起不来 | 自动降级为探针列表（同一套数据层 + HUD，不下载 3D 引擎）；深链、`Tab` / `Esc`、图表都还在 |
-| 省流量：`?lite=1`、Save-Data | DPR 锁 1、关阴影、跳过纯装饰模型；关键替换模型照旧 |
-| 系统开了「减弱动态效果」 | 停羽毛、扬尘、鸭子 / 蝴蝶 / 鸟 / 云 / 风车；玩家与鸡的动作不变 |
+| 省流量 | `?lite=1` 或 Save-Data：DPR 锁 1、关阴影、跳过纯装饰模型；关键替换模型照旧 |
+| 减弱动态效果 | 停羽毛、扬尘、鸭子 / 蝴蝶 / 鸟 / 云 / 风车；玩家与鸡的动作不变 |
 | 反代到子路径（`/monitor/`） | 不支持：`<base href="/">` 要求主题挂在站点根目录 |
 
-> 每次打开都会有一次 304 往返：hub 对外部主题的静态文件是 `no-cache` + ETag。这是 hub 的策略，不是主题漏配。
+> 每次打开都会有一次 304 往返：hub 对外部主题的静态文件是 `no-cache` + ETag（hub 的策略，不是主题漏配）。
 
 ## 本地开发
 
