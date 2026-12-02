@@ -3,6 +3,8 @@
 # 为什么是草稿而不是直接发布：发布说明一直由人写（每个版本都有「变更 / 验证 / 安装」三段），
 # 自动发布会把一段 generate-notes 顶上去。草稿把 tar.gz 和 sha256 先挂好，人补完说明再点发布；
 # 打错了 tag 也只删草稿，不会惊动站长的「从 GitHub 更新」。
+# 发布说明的读者是下载主题的第三方：只写改了什么、怎么验证、怎么装，
+# 不要写内部反馈来源（谁的反馈、谁的截图）这类只有维护者才看得懂的内容。
 name: release-draft
 
 on:
@@ -32,6 +34,12 @@ jobs:
               process.exit(1);
             }
           '
+      - name: tag 必须已经推到远端
+        # checkout 的 fetch-depth: 0 本来就会拉全部 tag；这里再显式对一次，
+        # 以后有人改 fetch-depth 时，失败点会停在这一步而不是发布那一步。
+        run: |
+          git fetch --tags --force origin
+          git rev-parse --verify "refs/tags/${GITHUB_REF_NAME}^{}"
       - name: 自检 + 打包
         run: |
           npm run check
@@ -41,8 +49,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # 1.4.5 的坑：gh 没认到 tag 时会建一个 untagged-<id> 占位草稿，发布后
+          # /releases/tags/vX 反而 404、/releases/latest 指向假 tag。--verify-tag 让
+          # 「tag 不存在」直接失败，不产出占位草稿。
+          # 重跑同一个 tag 时不红：已经有这个 tag 的 release 就跳过。
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "已有 $GITHUB_REF_NAME 的 release，跳过创建"
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" \
             release/*.tar.gz release/*.sha256 \
             --draft \
+            --verify-tag \
             --title "niwatori ${GITHUB_REF_NAME#v}" \
             --generate-notes
