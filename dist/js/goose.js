@@ -8,10 +8,10 @@
 // 并且把模型挂在 `chicken` 上：main.js 里那些 npc.chicken.* 的老路径（射线点选、羽毛颜色、
 // 名牌远处淡出、手机上放大点击球）不用改就能用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.4.4';
+import { sample, push } from './interp.js?v=1.4.5';
 // 数值表在 creatures.js：hud.js 也要用，但它不该为了几个数字把 three 拖进来。
 // 这里 re-export，`import { GOOSE } from './goose.js'` 的调用方（main.js 等）不用改。
-import { GOOSE } from './creatures.js?v=1.4.4';
+import { GOOSE } from './creatures.js?v=1.4.5';
 export { GOOSE };
 
 const WHITE = 0xfafafa, ORANGE = 0xe08a2b, DARK = 0x1a1a1a;

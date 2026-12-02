@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.4.4';
-import { createWeather } from './weather.js?v=1.4.4';
+import { resolveSeason } from './season.js?v=1.4.5';
+import { createWeather } from './weather.js?v=1.4.5';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -2374,15 +2374,37 @@ export function buildScene(renderer, opts = {}) {
     deco.add('metal', G.cyl8, dx0 + 0.2, groundHeight(dx0, dz0) + 0.2, dz0 + 0.5, null, [0.14, 0.22, 0.14]);
 
     // ③ 果园木梯 + 果篮（斜靠在果树边）
-    const lx = -17.2, lz = 14.2, ly = groundHeight(lx, lz);
-    const lean = 0.34;
-    for (const dz of [-0.28, 0.28]) {
-      deco.add('plank', G.box, lx + 0.42, ly + 1.05, lz + dz, [0, 0, lean], [0.07, 2.3, 0.07]);
-    }
-    for (let i = 0; i < 6; i++) {
-      const yy = ly + 0.28 + i * 0.36;
-      const xx = lx + 0.42 - Math.sin(lean) * (yy - ly) + 0.02;
-      deco.add('plank', G.box, xx, yy, lz, [0, 0, lean], [0.07, 0.05, 0.62]);
+    // ⚠ 梯级以前按「离地高度」反算 x，但基准点少减了半根梯梁（1.05 m）→ 每根梯级整体偏出
+    //   约 0.4 m，看着像梯级掉下来悬在半空（用户截图报过）。现在梯梁和梯级共用同一套
+    //   局部轴（底端 B + 斜靠方向 u），谁也不用自己算偏移，永远咬在梯梁上。
+    //   靠点也一起修：原来只是"斜着立在树旁边"，顶端靠着空气；现在从东南侧搭上苹果树，
+    //   顶端进到树冠里（看不出悬空），梯面正对默认镜头的来向，进果园就能看清每一根梯级。
+    {
+      const TREE_X = -17.96, TREE_Z = 15.45;   // 这棵苹果树的树干中心（GLB 与自建版都在这里）
+      const LEAN = 0.46;                       // 斜靠角 26°
+      const LEN = 2.35;                        // 梯梁长度
+      const TOP_R = 0.95;                      // 顶端离树心多远：树冠那圈叶子的内缘（0.72~2.25）
+      const HX = -0.548, HZ = -0.836;          // 斜靠的水平方向（与默认机位同向：镜头在北，看到的是梯面）
+      const foot = TOP_R + Math.sin(LEAN) * LEN;
+      const baseX = TREE_X - HX * foot, baseZ = TREE_Z - HZ * foot;   // 底端落点
+      const baseY = groundHeight(baseX, baseZ) - 0.02;                // 脚踩实一点，别悬空
+      const px = HZ, pz = -HX;                 // 梯宽方向：水平、垂直于斜靠方向
+      const ux = HX * Math.sin(LEAN), uz = HZ * Math.sin(LEAN), uy = Math.cos(LEAN);
+      // 三根局部轴直接拼旋转矩阵（Y = 沿梯梁、Z = 梯宽、X = 梯面法线），再取 XYZ 欧拉角 ——
+      // 不能用"绕梯宽轴转 LEAN"：那只会把梯级一起转歪（梯级看着又像脱开了）。
+      const rot = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+        new THREE.Vector3(uy * pz, uz * px - ux * pz, -uy * px),   // X = Y × Z
+        new THREE.Vector3(ux, uy, uz),                             // Y = 沿梯梁
+        new THREE.Vector3(px, 0, pz)), 'XYZ');                     // Z = 梯宽
+      const r = [rot.x, rot.y, rot.z];
+      for (const s of [-0.28, 0.28]) {         // 两根梯梁：沿梯宽方向分开
+        deco.add('plank', G.box, baseX + ux * LEN / 2 + px * s, baseY + uy * LEN / 2,
+          baseZ + uz * LEN / 2 + pz * s, r, [0.08, LEN, 0.08]);
+      }
+      for (let i = 0; i < 7; i++) {            // 七根梯级：沿梯梁等距，两端各留 0.25
+        const d = 0.25 + i * 0.3;              // d 是沿梯梁走过的距离，不是离地高度
+        deco.add('plank', G.box, baseX + ux * d, baseY + uy * d, baseZ + uz * d, r, [0.07, 0.05, 0.64]);
+      }
     }
     const bx2 = -16.1, bz2 = 16.2, by2 = groundHeight(bx2, bz2);
     deco.add('hay', G.cyl10, bx2, by2 + 0.2, bz2, null, [0.3, 0.18, 0.3]);

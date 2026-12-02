@@ -6,8 +6,8 @@
 //
 // 与主题自己的 /nodes 路由相比，这里不做地址栏同步：降级模式是兜底，不是第二个产品，
 // 少一层 History API 就少一处可能出错的地方。Tab / Esc / 🖥 仍然照常用。
-import { Farm } from './data.js?v=1.4.4';
-import { Hud } from './hud.js?v=1.4.4';
+import { Farm } from './data.js?v=1.4.5';
+import { Hud } from './hud.js?v=1.4.5';
 
 const $ = (id) => document.getElementById(id);
 

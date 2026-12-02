@@ -8,10 +8,10 @@
 //   这批模型的长边在 +z，我们的道具长边在 +x，所以需要 +90° 的朝向修正。
 
 import * as THREE from 'three';
-import { MODEL_IDS } from './model-ids.js?v=1.4.4';
-import { loadModel, cloneModel } from './glb-models.js?v=1.4.4';
-import { LITE } from './prefs.js?v=1.4.4';
-import { addSnowCap, flushSnowCaps } from './world.js?v=1.4.4';
+import { MODEL_IDS } from './model-ids.js?v=1.4.5';
+import { loadModel, cloneModel } from './glb-models.js?v=1.4.5';
+import { LITE } from './prefs.js?v=1.4.5';
+import { addSnowCap, flushSnowCaps } from './world.js?v=1.4.5';
 
 
 export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器真的拿到了新代码
