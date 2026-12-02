@@ -58,18 +58,18 @@ const C = {
   cream: '#fff8e7',        // --cream
   creamLo: '#efe0c4',
   lip: '#dfcba6',
-  sky: ['#a8d8f0', '#b9dff0', '#cbe6df', '#dcebc8'],   // 与 #boot 的渐变同源
-  cloud: '#ffffff',
-  cloudLo: '#dceaf2',
-  hillBack: '#a9c790', hillBackRim: '#bed6a8',
-  hillFront: '#8fb975', hillFrontRim: '#a8ca90',
-  treeLine: '#6f9a5f',
-  grassBack: '#7ec850', grassBackLo: '#6cb143', grassBackRim: '#96d768',  // --grass
-  grassFront: '#71bd46', grassFrontLo: '#61a83c', grassFrontRim: '#8acd5c',
-  path: '#c9a878', pathLo: '#b08a5c', pathHi: '#dcbe92',
+  sky: ['#8fbfe0', '#a9d2e8', '#c8e2e6', '#e6efdc'],   // 与 3D 场景的新天空同色系
+  cloud: '#f6f2e8',                                     // 和低模云的亮部一致（原来纯白太跳）
+  cloudLo: '#dcdad0',
+  hillBack: '#a3bd8a', hillBackRim: '#b9d0a0',
+  hillFront: '#86a86e', hillFrontRim: '#9ec084',
+  treeLine: '#6b8f5c',
+  grassBack: '#8aa564', grassBackLo: '#789456', grassBackRim: '#a0ba78',
+  grassFront: '#7d9c5a', grassFrontLo: '#6b8a4c', grassFrontRim: '#96b272',
+  path: '#b08a5e', pathLo: '#8f6c46', pathHi: '#c7a276',
   stone: '#b5aa9a', stoneLo: '#918876', stoneHi: '#cdc2b0',
   // 鸡舍配色直接取 world.js 的 MAT：coopWall 0xb5553d / coopRoof 0x6b4a3a / coopTrim 0xf0e6d0
-  wall: '#b5553d', wallLo: '#96432f', wallHi: '#c96a50',
+  wall: '#c9714e', wallLo: '#a85a3c', wallHi: '#d98a66',
   roof: '#6b4a3a', roofLo: '#553a2d', roofHi: '#8a6350',
   roofLeft: '#7a5544', roofLeftLo: '#64443a', roofRight: '#5d4136', roofRightLo: '#4a3329',
   trim: '#f0e6d0', trimLo: '#d3c4a6', trimHi: '#fbf5e6',
@@ -80,7 +80,7 @@ const C = {
   glass: '#2f4a5a', glassLo: '#253c4a',
   egg: '#fffaf0', eggLo: '#e2d7c2',
   leaf: ['#3f6b3a', '#4f7d45', '#649156', '#7fa868'],
-  flower: ['#ffd95e', '#f2846f', '#e8e0f0', '#ffb347', '#d97ab0'],
+  flower: ['#f7d94e', '#f28cb1', '#c9a6ea', '#f2a24a', '#ffd9a0'],
   comb: '#c93434', beak: '#d98a2b', leg: '#d9a441',  // chicken.js 的 RED / ORANGE
   feather: '#f7f2e6', featherLo: '#dbd0bb', eye: '#1a1a1a',
   sun: '#ffe9a0', sunHi: '#fff6cf',
@@ -89,9 +89,9 @@ const C = {
 
 /* 进度条配色：比场景木色深一档，小尺寸下也读得出 */
 const UI = {
-  track: '#fff8e7', trackLo: '#e8d8b8',
-  fill: '#d98a2b', fillHi: '#f0a851', fillLo: '#b56f1e',   // --accent 系
-  digit: '#5a4632',
+  track: '#f6eedc', trackLo: '#e2d3b4',
+  fill: '#a85a38', fillHi: '#c97a52', fillLo: '#8a4a2e',   // 陶土红（新 --accent 系）
+  digit: '#3a2c1e',
 };
 
 /* 真实进度之上，等待期间最多自动蹭到这么多 —— 绝不越过它去假装完成 */
@@ -366,6 +366,30 @@ export function mount() {
       px(x, f, 1, G_BACK - f, C.hillFront);
       px(x, f, 1, 1, C.hillFrontRim);
     }
+  }
+
+  /** 远处的风车剪影：和 3D 场景里的风车呼应，让加载页不只一座孤零零的鸡舍 */
+  function drawMill(t) {
+    const cx = 70, base = G_TREE + 2, top = 46;
+    // 塔身（上窄下宽）
+    for (let y = top; y <= base; y++) {
+      const k = (y - top) / (base - top);
+      const half = 1 + Math.round(k * 4);
+      px(cx - half, y, half * 2 + 1, 1, C.stoneLo);
+      px(cx - half, y, Math.max(1, half), 1, C.stone);
+    }
+    px(cx - 5, top - 1, 11, 1, C.roof);
+    // 四片叶（缓慢转，still 时静止）
+    const a = still ? 0.4 : t * 0.5;
+    for (let i = 0; i < 4; i++) {
+      const th = a + i * Math.PI / 2;
+      for (let r = 1; r <= 7; r++) {
+        const x = Math.round(cx + Math.cos(th) * r);
+        const y = Math.round(top - 1 + Math.sin(th) * r);
+        px(x, y, 1, 1, C.woodLo);
+      }
+    }
+    px(cx, top - 2, 1, 1, C.woodMid);
   }
 
   /** 远景树线：常驻，保证第一帧也不空 */
@@ -1014,6 +1038,7 @@ export function mount() {
     drawSun(p);
     drawClouds(t);
     drawHills();
+    drawMill(t);
     drawTreeLine();
     drawGround(p);
 

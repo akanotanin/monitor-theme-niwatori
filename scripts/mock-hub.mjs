@@ -2,7 +2,7 @@
 //
 //   node scripts/mock-hub.mjs                 # http://127.0.0.1:18099
 //   node scripts/mock-hub.mjs --closed        # public_page=false（验收锁屏）
-//   node scripts/mock-hub.mjs --sky dusk --sound off
+//   node scripts/mock-hub.mjs --sky dusk --season winter --sound off
 //
 // 提供的接口（形状对齐极简探针 Monitor hub 的公开 API）：
 //   GET /api/me                          站点名 / 登录状态 / public_page / history_days
@@ -30,6 +30,7 @@ const ME_401 = args.includes('--me-401');
 const MOCK_429 = Number(arg('429', process.env.MOCK_429 || 0));   // 前 n 次 /api/nodes 回 429
 let hits429 = 0;
 const THEME_SKY = arg('sky', 'auto');             // auto | day | dusk
+const THEME_SEASON = arg('season', 'autumn');     // 默认与 theme.json 一致：autumn（固定秋）；auto = 按月份
 const THEME_SOUND = arg('sound', 'on') !== 'off';
 const THEME_DOGS = Number(arg('dogs', 1));        // 看门狗数量（≥2 用来验「多只狗共用同一个 GLB」的回归）
 const SLOW_MS = Number(arg('slow', 0));           // /api/nodes 延迟多少毫秒回（验主题的请求超时）
@@ -225,6 +226,7 @@ function api(req, res, pathname, query) {
       hotCpu: 55,
       hotMem: 85,
       hotMax: 0,
+      season: THEME_SEASON,
       sky: THEME_SKY,
       sound: THEME_SOUND,
     });
@@ -331,5 +333,5 @@ process.on('unhandledRejection', (e) => console.error('[mock-hub] 未处理的 P
 
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`mock Monitor hub → http://127.0.0.1:${PORT}/  (dist: ${ROOT})`);
-  console.log(`设置：sky=${THEME_SKY} sound=${THEME_SOUND ? 'on' : 'off'}${CLOSED ? ' public_page=false' : ''}${ME_401 ? ' /api/me=401' : ''}`);
+  console.log(`设置：sky=${THEME_SKY} season=${THEME_SEASON} sound=${THEME_SOUND ? 'on' : 'off'}${CLOSED ? ' public_page=false' : ''}${ME_401 ? ' /api/me=401' : ''}`);
 });

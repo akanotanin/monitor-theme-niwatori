@@ -1,21 +1,22 @@
 :root{
   --wood:#8a5a2b; --wood-d:#5f3c1a; --cream:#fff8e7; --grass:#7ec850;
   --ink:#2b1d10; --hot:#ff5a3c; --ok:#3fbf5f; --warn:#e8a33d;
-  --glass:rgba(20,30,15,.55);      /* 深绿玻璃：HUD 统一底色 */
-  --accent:#ffd95e;                /* 强调黄 */
-  --sub:#cfe8b0; --dim:#9db884;    /* 次级/弱化文字 */
+  --glass:rgba(38,32,24,.62);      /* 暖棕玻璃：和场景的木料/土路同色系 */
+  --accent:#f0cf8f;                /* 麦金强调色（原来是纯黄，太跳） */
+  --sub:#e8dfc8; --dim:#bfb49a;    /* 次级/弱化文字（麦白，和玻璃同族） */
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#9fd6ff;
   font:14px/1.45 "Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;color:var(--cream)}
 #app{position:fixed;inset:0}
+/* 暗角已挪到后处理（post.js），这里不再叠一层 */
 /* ⚠ 只作用于 3D 画布：写成 `canvas{}` 会把详情抽屉里的曲线画布也一起 opacity:0（用户报过「小鸡信息不显示」） */
 #app>canvas{display:block;opacity:0;transition:opacity .28s ease}
 /* 首屏：精细模型到位前的过渡（不显示 3D 画布，免得先看到一批自建道具再被替换）
    里面是像素载入动画（js/loading.js）：216×128 的画布 + 一行小字，玻璃层是画布自己的奶油边，
    所以这里只铺一层渐变的底，不再画胶囊。 */
 #boot{position:fixed;inset:0;z-index:15;pointer-events:auto;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(#a8d8f0,#cfe9c4);color:#2f4520;
+  background:linear-gradient(#8fbfe0,#e6efdc);color:#2f4520;
   transition:opacity .28s ease}
 #boot .ld-stage{display:grid;justify-items:center;gap:10px}
 #ld-canvas{display:block;image-rendering:pixelated}

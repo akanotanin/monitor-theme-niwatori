@@ -32,7 +32,7 @@ const text = (v) => (typeof v === 'string' ? v : v && (v['zh-CN'] || v.en || Obj
 const REQUIRED_JS = [
   'theme-boot.js', 'theme-shell.js', 'solo.js', 'main.js', 'config.js',
   'data.js', 'komari.js', 'hud.js', 'npc.js', 'goose.js', 'dog.js', 'world.js', 'chicken.js',
-  'creatures.js', 'prefs.js', 'list-only.js',
+  'creatures.js', 'prefs.js', 'season.js', 'weather.js', 'post.js', 'list-only.js',
 ];
 
 // ---------- theme.json ----------
@@ -117,6 +117,48 @@ if (manifest) {
   }
   for (const k of Object.keys(runtime)) if (!(k in want)) err(`DEFAULTS 里的 ${k} 没有在 theme.json 里声明`);
   ok('设置默认值与 theme-boot DEFAULTS 一致');
+}
+
+// ---------- 季节判定（js/season.js）----------
+// 季节直接决定整片场地的观感（草色/地面/作物/落叶/冬天的冷光），判错了不会报错、只会「莫名变丑」：
+// 1.0.23 上线第二天正好 12 月 1 日自动入冬，用户以为版本把画面改差了。把映射表与优先级钉死在这里。
+{
+  const season = await import(pathToFileURL(join(DIST, 'js/season.js')).href);
+  // 下标 = Date#getMonth()（0 起）：0–1 冬、2–4 春、5–7 夏、8–10 秋、11 冬
+  const want = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer',
+    'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'];
+  const bad = Array.from({ length: 12 }, (_, m) => season.seasonOfMonth(m))
+    .map((s, m) => (s === want[m] ? null : `${m} 月→${s}（应为 ${want[m]}）`)).filter(Boolean);
+  if (bad.length) err(`季节映射不对：${bad.join('、')}`);
+  else ok('季节映射：3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬');
+
+  // 优先级：?season= > 后台设置 > 按月份。非法值（含 'constructor' 这类原型键）一律回落。
+  const cases = [
+    [{ query: 'spring', setting: 'winter', month: 11 }, 'spring', '?season= 没有压过后台设置'],
+    [{ setting: 'autumn', month: 11 }, 'autumn', '后台设置没有压过月份'],
+    [{ month: 11 }, 'winter', '没设置时没有按月份'],
+    [{ query: 'nope', setting: 'auto', month: 5 }, 'summer', '非法值没有回落月份'],
+    [{ query: 'constructor', setting: 'constructor', month: 2 }, 'spring', '原型键被当成了季节'],
+  ];
+  const wrong = cases.filter(([o, exp]) => season.resolveSeason(o) !== exp).map(([, , why]) => why);
+  if (wrong.length) err(`季节优先级不对：${wrong.join('；')}`);
+  else ok('季节优先级：?season= > 后台设置 > 按访客本地月份');
+
+  if (season.asSeason('winter') !== 'winter' || season.asSeason('auto') !== '' || season.asSeason(1) !== '') {
+    err('asSeason 只应接受四个季节键（auto / 中文 / 非字符串都要拒绝）');
+  }
+  if (season.SEASONS.join(',') !== 'spring,summer,autumn,winter') {
+    err(`SEASONS 的顺序/内容变了：${season.SEASONS.join(',')}`);
+  }
+
+  // theme.json 的下拉选项必须正好是 auto + 四季（后台存下来的值才都能被 pickSettings 认识）
+  const field = (manifest?.config || []).find((c) => c && c.key === 'season');
+  const opts = (field?.options || []).map((o) => o.value).sort().join(',');
+  if (opts !== 'auto,autumn,spring,summer,winter') {
+    err(`theme.json 的 season 选项应为 auto + 四季，实际：${opts || '（没有这一项）'}`);
+  }
+  // 站长定的默认：固定秋天（画面最亮、装饰最全：落叶 + 南瓜）。要改回按月份自动，这里与 theme.json 一起改。
+  if (field?.default !== 'autumn') err(`季节默认值应为 autumn（当前 ${field?.default}）`);
 }
 
 // ---------- 数据源 ----------

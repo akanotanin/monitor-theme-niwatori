@@ -157,10 +157,14 @@ async function record(name, path, opts, checks) {
       models: !!(window.CP_THEME && window.CP_THEME.models),
       // 每只狗必须各自挂着自己的模型（共用同一个缓存 scene 时，后一只 add() 会把前一只的模型
       // 从它身上摘走 —— 后台把看门狗设成 2 只后，先建的那只只剩名牌，审查 H1）。
+      // 1.4.3 起看门狗换回随包 GLB：核对「GLB 挂在 bodyG 上 + 骨架齐全 + 方块兜底已隐藏」，
+      // 只看 fallback 不够 —— GLB 静默加载失败时 fallback 也会留着，狗会变成方块。
       dogs: p.npcs ? [...p.npcs.values()].filter((n) => n.kind === 'dog')
         .map((d) => ({
           model: !!d.chicken?.model,
-          parentIsBody: !!(d.chicken?.model && d.chicken.model.parent === d.chicken.bodyG),
+          inBody: !!(d.chicken?.model && d.chicken.model.parent === d.chicken.bodyG),
+          bones: d.chicken?.bones ? Object.values(d.chicken.bones).filter(Boolean).length : 0,
+          fallbackHidden: !!(d.chicken?.fallback && d.chicken.fallback.visible === false),
         })) : [],
       dogCfg: (window.CP_THEME && Number(window.CP_THEME.dogs)) || 0,
       geese: p.npcs ? [...p.npcs.values()].filter((n) => n.kind === 'goose').length : 0,
@@ -289,8 +293,9 @@ async function main() {
       //   DECOR 纯装饰在后台继续，用 __pfDecorTotal/__pfDecorDone 单独核对。
       && farm.pfTotal > 0 && farm.pfDecor === farm.pfTotal && farm.pfLog === farm.pfTotal
       && (farm.pfDecorTotal === 0 || farm.pfDecorDone === farm.pfDecorTotal)
-      // 狗：数量要对得上配置，且每只都必须挂着自己的模型（共用缓存 scene 的回归 + 模型静默失败）
-      && farm.dogs.length === farm.dogCfg && farm.dogs.every((d) => d.model && d.parentIsBody)
+      // 狗：数量要对得上配置，且每只都必须挂着自己的 GLB 模型、骨架齐全、方块兜底已隐藏
+      && farm.dogs.length === farm.dogCfg
+      && farm.dogs.every((d) => d.model && d.inBody && d.fallbackHidden && d.bones >= 6)
       && farm.npcs > 0 && nodes.paused === true && detail.detail === true
       // 三网：一格一个运营商（以前三个任务全是电信时这里会是 电信/电信/电信）
       && threeNet(nodes) && threeNet(nodesMobile)

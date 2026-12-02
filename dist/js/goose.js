@@ -1,17 +1,17 @@
 // NPC·大白鹅：服务端权威的巡场鹅 —— 有领地意识（走近就追、追上就啄）、被啄就掉头跑，
 // 60 血，被玩家啄倒照样记一个啄倒数（榜上所有大鹅合起来算一行）。
 //
-// 模型按源站 public/js/npc.js 的 buildGoose() 移植（方块拼装：白身子 + 长脖子 + 橙喙 + 橙脚），
+// v1.4 重绘：圆润低模（球体躯干 + 长颈 + 球头 + 橙喙 + 蹼足），与鸡同一套造型语言。
 // 名牌沿用我们这个站玩家牌那一套（名字 + 血条）—— 源站的大白鹅牌也只有这两样。
 //
 // 对外接口与 js/npc.js 的 Npc 一致（pos / st / update / pushBuf / setRemote / dispose / addTo），
 // 并且把模型挂在 `chicken` 上：main.js 里那些 npc.chicken.* 的老路径（射线点选、羽毛颜色、
 // 名牌远处淡出、手机上放大点击球）不用改就能用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.0.23';
+import { sample, push } from './interp.js?v=1.4.4';
 // 数值表在 creatures.js：hud.js 也要用，但它不该为了几个数字把 three 拖进来。
 // 这里 re-export，`import { GOOSE } from './goose.js'` 的调用方（main.js 等）不用改。
-import { GOOSE } from './creatures.js?v=1.0.23';
+import { GOOSE } from './creatures.js?v=1.4.4';
 export { GOOSE };
 
 const WHITE = 0xfafafa, ORANGE = 0xe08a2b, DARK = 0x1a1a1a;
@@ -79,65 +79,86 @@ export class GooseBody {
 
   // ---------- 建模：躯干 / 尾 / 长脖子 + 头 + 橙喙 + 眼 / 双翅 / 双腿 ----------
   buildBody() {
+    // v1.4 重绘：方块鹅 → 圆润低模（和鸡同一套造型语言：球体 + 圆锥 + 圆柱）。
+    // 动画锚点 bodyG / headG / wingL / wingR / legs 全部保留，追啄/逃窜/扇翅/侧翻不用改。
     const white = new THREE.MeshLambertMaterial({ color: WHITE });   // 逐只一份：受击闪红要改它
     this.bodyMat = white;
     this.bodyG = new THREE.Group();
     this.bodyG.position.y = BODY_Y;
     this.group.add(this.bodyG);
 
-    const box = (w, h, d, m, x, y, z, parent) => {
-      const mesh = new THREE.Mesh(g(`g${w},${h},${d}`, () => new THREE.BoxGeometry(w, h, d)), m);
+    const add = (geo, m, x, y, z, parent) => {
+      const mesh = new THREE.Mesh(geo, m);
       mesh.position.set(x, y, z);
       mesh.castShadow = true;
       (parent || this.bodyG).add(mesh);
       return mesh;
     };
-    const limb = (w, h, m) => {                                        // 枢轴在顶端（摆动用）
-      const geo = g(`gl${w},${h}`, () => {
-        const bg = new THREE.BoxGeometry(w, h, w);
-        bg.translate(0, -h / 2, 0);
-        return bg;
-      });
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.castShadow = true;
-      return mesh;
-    };
 
-    box(0.34, 0.30, 0.52, white, 0, 0, 0);                             // 躯干
-    const tail = box(0.16, 0.10, 0.14, white, 0, 0.10, -0.30);         // 尾巴（翘起）
-    tail.rotation.x = -0.5;
+    // 躯干：一颗压扁的球 + 前胸，读成"肥白鹅"
+    const bodyGeo = g('g-body', () => new THREE.SphereGeometry(0.21, 11, 8));
+    const body = add(bodyGeo, white, 0, 0.02, 0);
+    body.scale.set(0.94, 0.82, 1.32);
+    const chest = add(bodyGeo, white, 0, 0.04, 0.14);
+    chest.scale.set(0.78, 0.7, 0.8);
+
+    // 尾巴：一撮翘起的圆锥
+    const tailGeo = g('g-tail', () => new THREE.ConeGeometry(0.07, 0.2, 5));
+    const tail = add(tailGeo, white, 0, 0.12, -0.28);
+    tail.rotation.x = -1.15;
 
     // 长脖子 + 头（啄击时整组前倾）
     this.headG = new THREE.Group();
     this.headG.position.set(0, 0.12, 0.22);
     this.bodyG.add(this.headG);
-    box(0.10, 0.40, 0.10, white, 0, 0.20, 0.02, this.headG);           // 脖子
-    box(0.15, 0.15, 0.20, white, 0, 0.44, 0.05, this.headG);           // 头
-    const beak = new THREE.Mesh(g('goose-beak', () => new THREE.ConeGeometry(0.045, 0.16, 4)), ORANGE_MAT);
-    beak.rotation.x = Math.PI / 2;
-    beak.position.set(0, 0.43, 0.20);
+    const neckGeo = g('g-neck', () => new THREE.CylinderGeometry(0.045, 0.07, 0.42, 7));
+    add(neckGeo, white, 0, 0.21, 0.01, this.headG);
+    const headGeo = g('g-head', () => new THREE.SphereGeometry(0.095, 10, 7));
+    const head = add(headGeo, white, 0, 0.45, 0.03, this.headG);
+    head.scale.set(1, 1.05, 1.15);
+
+    // 橙喙（上翘的圆锥）+ 黑色小眼睛
+    const beak = new THREE.Mesh(g('g-beak2', () => new THREE.ConeGeometry(0.04, 0.17, 5)), ORANGE_MAT);
+    beak.rotation.x = Math.PI / 2 + 0.1;
+    beak.position.set(0, 0.43, 0.19);
     beak.castShadow = true;
     this.headG.add(beak);
-    box(0.035, 0.035, 0.035, DARK_MAT, 0.08, 0.47, 0.08, this.headG);  // 两只眼睛
-    box(0.035, 0.035, 0.035, DARK_MAT, -0.08, 0.47, 0.08, this.headG);
+    const eyeGeo = g('g-eye', () => new THREE.SphereGeometry(0.022, 6, 5));
+    for (const sx of [-1, 1]) add(eyeGeo, DARK_MAT, sx * 0.065, 0.47, 0.07, this.headG);
 
-    // 翅膀（追人的时候狂扇）
-    const wingGeo = g('goose-wing', () => {
-      const wg = new THREE.BoxGeometry(0.05, 0.20, 0.34);
-      wg.translate(0, -0.10, 0);
+    // 翅膀：压扁的球，枢轴在肩部（几何体先下移）
+    const wingGeo = g('g-wing2', () => {
+      const wg = new THREE.SphereGeometry(0.17, 9, 7);
+      wg.scale(0.28, 0.68, 0.92);
+      wg.translate(0, -0.1, 0);
       return wg;
     });
     this.wingL = new THREE.Mesh(wingGeo, white);
-    this.wingL.position.set(-0.20, 0.10, 0);
+    this.wingL.position.set(-0.2, 0.1, 0.02);
     this.wingR = new THREE.Mesh(wingGeo, white);
-    this.wingR.position.set(0.20, 0.10, 0);
+    this.wingR.position.set(0.2, 0.1, 0.02);
     for (const w of [this.wingL, this.wingR]) { w.castShadow = true; this.bodyG.add(w); }
 
-    // 腿（橙色，源站只有腿没有脚掌）
+    // 腿（橙色）+ 蹼足：三趾
     this.legs = [];
+    const legGeo = g('g-leg2', () => {
+      const lg = new THREE.CylinderGeometry(0.022, 0.026, 0.28, 6);
+      lg.translate(0, -0.14, 0);
+      return lg;
+    });
+    const toeGeo = g('g-toe', () => new THREE.BoxGeometry(0.032, 0.024, 0.1).translate(0, 0, 0.03));
     for (const lx of [-0.09, 0.09]) {
-      const leg = limb(0.05, 0.28, ORANGE_MAT);
-      leg.position.set(lx, -0.14, 0);
+      const leg = new THREE.Group();
+      leg.position.set(lx, -0.12, 0);
+      const thigh = new THREE.Mesh(legGeo, ORANGE_MAT);
+      thigh.castShadow = true;
+      leg.add(thigh);
+      for (const [dx, ry] of [[-0.04, -0.4], [0, 0], [0.04, 0.4]]) {
+        const toe = new THREE.Mesh(toeGeo, ORANGE_MAT);
+        toe.position.set(dx, -0.28, 0.02);
+        toe.rotation.y = ry;
+        leg.add(toe);
+      }
       this.bodyG.add(leg);
       this.legs.push(leg);
     }

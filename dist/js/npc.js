@@ -1,10 +1,10 @@
 // NPC 鸡：探针鸡（VPS）与网站鸡（ping 探测）的行为 —— 闲逛、暴躁追人、被啄倒
 import * as THREE from 'three';
-import { Chicken } from './chicken.js?v=1.0.23';
-import { resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.0.23';
-import { sample, push } from './interp.js?v=1.0.23';
-import { CONF, fmtRate, fmtPct, fmtUptime, shortCpu, seenAgo } from './data.js?v=1.0.23';
-import { PROBES } from './config.js?v=1.0.23';
+import { Chicken } from './chicken.js?v=1.4.4';
+import { resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.4.4';
+import { sample, push } from './interp.js?v=1.4.4';
+import { CONF, fmtRate, fmtPct, fmtUptime, shortCpu, seenAgo } from './data.js?v=1.4.4';
+import { PROBES } from './config.js?v=1.4.4';
 
 const PASTEL = [];   // 已废弃：改用 chicken.js 的 5 套写实羽色（保留常量以免外部引用报错）
 
@@ -47,7 +47,7 @@ export class Npc {
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.72, 0.96, 28),
       new THREE.MeshBasicMaterial({
-        color: 0xff4a2a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide,
+        color: 0xff4a2a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
       }),
     );
     this.ring.rotation.x = -Math.PI / 2;

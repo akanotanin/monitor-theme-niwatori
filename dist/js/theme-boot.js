@@ -22,7 +22,7 @@ let load = null;
 if (typeof document !== 'undefined') {
   try {
     // ★ 用 await import 会等模块图，但它只有一个文件、没有依赖，实际只多一次往返
-    const mod = await import('./loading.js?v=1.0.23');
+    const mod = await import('./loading.js?v=1.4.4');
     load = mod.mount();
   } catch (err) {
     console.warn('[niwatori] 载入动画未启动', err);
@@ -63,6 +63,9 @@ const DEFAULTS = {
   hotCpu: 55,
   hotMem: 85,
   hotMax: 0,
+  // 默认固定秋天：一年到头都是画面最亮、装饰最全（落叶 + 南瓜）的那一季。
+  // 想按访客本地月份换季（12/1 入冬变灰、3/1 回春）就在后台把「季节」改成「自动」。
+  season: 'autumn',
   sky: 'auto',
   sound: true,
 };
@@ -97,6 +100,13 @@ export function pickSettings(raw) {
   const s = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
   // select 的选项值现在是 auto/day/dusk；中文写法兼容手改过的配置。
   const SKY = { auto: 'auto', day: 'day', dusk: 'dusk', 自动: 'auto', 白天: 'day', 黄昏: 'dusk' };
+  // 季节：auto = 按访客本地月份；其余四档固定。同样兼容中文写法。
+  const SEASON = {
+    auto: 'auto', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter',
+    自动: 'auto', 春: 'spring', 夏: 'summer', 秋: 'autumn', 冬: 'winter',
+  };
+  // 只认自己表里的键：`{sky:'constructor'}` 这种从原型上取到的函数不能当成设置值
+  const pick = (map, v, d) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(map, v) ? map[v] : d);
   return {
     showWeb: asBool(s.showWeb, DEFAULTS.showWeb),
     geese: asNum(s.geese, DEFAULTS.geese, 0, 8),
@@ -104,7 +114,8 @@ export function pickSettings(raw) {
     hotCpu: asNum(s.hotCpu, DEFAULTS.hotCpu, 1, 100),
     hotMem: asNum(s.hotMem, DEFAULTS.hotMem, 1, 100),
     hotMax: asNum(s.hotMax, DEFAULTS.hotMax, 0, 64),
-    sky: SKY[s.sky] || DEFAULTS.sky,
+    season: pick(SEASON, s.season, DEFAULTS.season),
+    sky: pick(SKY, s.sky, DEFAULTS.sky),
     sound: asBool(s.sound, DEFAULTS.sound),
   };
 }
@@ -226,7 +237,7 @@ async function start() {
 
   // 主题文件在升级瞬间可能还没全部就位（或 CDN 缓存了短暂 404）：
   // 动态 import 重试 3 次；theme-shell 失败不锁农场，避免「农场没启动」整页报错。
-  const V = '1.0.23';
+  const V = '1.4.4';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function load(path, tries = 3) {
     let last;

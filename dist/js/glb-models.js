@@ -7,10 +7,44 @@
 // 同一份 GLB 会被多处复用（草垛 ×5、橡树 ×2…），所以这里缓存**原始 scene**，
 // 调用方每次 clone 一份再摆位；几何体与材质由 clone 共享，不会重复吃显存。
 
+import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 
 const MODEL_DIR = new URL('../vendor/models/', import.meta.url).href;
+
+// ---------- 材质统一 ----------
+// GLB 自带的是 PBR（Standard）材质，和场景里自建的 Lambert 道具是两套光照语言：
+// 一个偏写实、一个偏平面，同框就会"两种画风"。这里在模型缓存前统一转成 Lambert，
+// 并乘一层暖色 tint（压掉贴图里的高饱和与金属感），让精细模型落进同一套色板里。
+const TINT = new THREE.Color(0xf6efe2);
+function unifyMaterials(root) {
+  root.traverse((o) => {
+    if (!o.isMesh || !o.material) return;
+    const conv = (m) => {
+      if (m.isMeshLambertMaterial && m.userData.__unified) return m;
+      const next = new THREE.MeshLambertMaterial({
+        map: m.map || null,
+        color: (m.color || new THREE.Color(0xffffff)).clone().multiply(TINT),
+        vertexColors: !!m.vertexColors,
+        transparent: !!m.transparent,
+        opacity: m.opacity === undefined ? 1 : m.opacity,
+        alphaTest: m.alphaTest || 0,
+        side: m.side,
+        depthWrite: m.depthWrite,
+      });
+      next.userData.__unified = true;
+      if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+      if (m.map && 'anisotropy' in m.map) m.map.anisotropy = Math.max(m.map.anisotropy, 4);
+      return next;
+    };
+    const wasArray = Array.isArray(o.material);
+    const list = wasArray ? o.material : [o.material];
+    const out = list.map(conv);
+    o.material = wasArray ? out : out[0];
+  });
+}
+
 const loader = new GLTFLoader();
 const cache = new Map();
 
@@ -29,6 +63,7 @@ export function loadModel(id, timeout = 8000) {
           scene.traverse((m) => {
             if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
           });
+          unifyMaterials(scene);   // 统一成 Lambert + 暖色 tint，和自建道具同一套光照语言
           resolve(scene);
         },
         undefined,

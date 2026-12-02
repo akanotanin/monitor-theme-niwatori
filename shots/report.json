@@ -4,7 +4,7 @@
     "name": "farm-desktop",
     "path": "/",
     "ok": true,
-    "body": "solo ld-ready route-farm",
+    "body": "solo route-farm ld-ready ready",
     "paused": false,
     "nodes": 7,
     "online": 5,
@@ -28,15 +28,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/farm-desktop.png",
     "problems": {
       "console": [],
@@ -48,7 +52,7 @@
     "name": "farm-day",
     "path": "/",
     "ok": true,
-    "body": "solo ld-ready route-farm",
+    "body": "solo route-farm ld-ready ready",
     "paused": false,
     "nodes": 7,
     "online": 5,
@@ -72,15 +76,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/farm-day.png",
     "problems": {
       "console": [],
@@ -92,7 +100,7 @@
     "name": "nodes-desktop",
     "path": "/nodes",
     "ok": true,
-    "body": "solo ld-ready",
+    "body": "solo ld-ready ready",
     "paused": true,
     "nodes": 7,
     "online": 5,
@@ -132,15 +140,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/nodes-desktop.png",
     "problems": {
       "console": [],
@@ -152,7 +164,7 @@
     "name": "detail-desktop",
     "path": "/node/1",
     "ok": true,
-    "body": "solo ld-ready",
+    "body": "solo ld-ready ready",
     "paused": true,
     "nodes": 7,
     "online": 5,
@@ -172,7 +184,7 @@
     "overflow": 0,
     "chart": {
       "cssW": 536,
-      "bmpW": 1072,
+      "bmpW": 1069,
       "dpr": 2,
       "want": 1072
     },
@@ -181,15 +193,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/detail-desktop.png",
     "problems": {
       "console": [],
@@ -201,7 +217,7 @@
     "name": "farm-mobile",
     "path": "/",
     "ok": true,
-    "body": "solo route-farm ld-ready",
+    "body": "solo route-farm ld-ready ready",
     "paused": false,
     "nodes": 7,
     "online": 5,
@@ -225,15 +241,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/farm-mobile.png",
     "problems": {
       "console": [],
@@ -245,7 +265,7 @@
     "name": "nodes-mobile",
     "path": "/nodes",
     "ok": true,
-    "body": "solo ld-ready",
+    "body": "solo ld-ready ready",
     "paused": true,
     "nodes": 7,
     "online": 5,
@@ -285,15 +305,19 @@
     "dogs": [
       {
         "model": true,
-        "parentIsBody": true
+        "inBody": true,
+        "bones": 6,
+        "fallbackHidden": true
       }
     ],
     "dogCfg": 1,
     "geese": 2,
-    "pfModels": 44,
-    "pfDecor": 43,
-    "pfTotal": 43,
-    "pfLog": 43,
+    "pfModels": 32,
+    "pfDecor": 31,
+    "pfTotal": 31,
+    "pfLog": 31,
+    "pfDecorTotal": 12,
+    "pfDecorDone": 12,
     "shot": "shots/nodes-mobile.png",
     "problems": {
       "console": [],
@@ -307,7 +331,7 @@
       "name": "farm-desktop",
       "path": "/",
       "ok": true,
-      "body": "solo ld-ready route-farm",
+      "body": "solo route-farm ld-ready ready",
       "paused": false,
       "nodes": 7,
       "online": 5,
@@ -331,15 +355,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/farm-desktop.png",
       "problems": {
         "console": [],
@@ -351,7 +379,7 @@
       "name": "farm-day",
       "path": "/",
       "ok": true,
-      "body": "solo ld-ready route-farm",
+      "body": "solo route-farm ld-ready ready",
       "paused": false,
       "nodes": 7,
       "online": 5,
@@ -375,15 +403,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/farm-day.png",
       "problems": {
         "console": [],
@@ -395,7 +427,7 @@
       "name": "nodes-desktop",
       "path": "/nodes",
       "ok": true,
-      "body": "solo ld-ready",
+      "body": "solo ld-ready ready",
       "paused": true,
       "nodes": 7,
       "online": 5,
@@ -435,15 +467,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/nodes-desktop.png",
       "problems": {
         "console": [],
@@ -455,7 +491,7 @@
       "name": "detail-desktop",
       "path": "/node/1",
       "ok": true,
-      "body": "solo ld-ready",
+      "body": "solo ld-ready ready",
       "paused": true,
       "nodes": 7,
       "online": 5,
@@ -475,7 +511,7 @@
       "overflow": 0,
       "chart": {
         "cssW": 536,
-        "bmpW": 1072,
+        "bmpW": 1069,
         "dpr": 2,
         "want": 1072
       },
@@ -484,15 +520,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/detail-desktop.png",
       "problems": {
         "console": [],
@@ -504,7 +544,7 @@
       "name": "farm-mobile",
       "path": "/",
       "ok": true,
-      "body": "solo route-farm ld-ready",
+      "body": "solo route-farm ld-ready ready",
       "paused": false,
       "nodes": 7,
       "online": 5,
@@ -528,15 +568,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/farm-mobile.png",
       "problems": {
         "console": [],
@@ -548,7 +592,7 @@
       "name": "nodes-mobile",
       "path": "/nodes",
       "ok": true,
-      "body": "solo ld-ready",
+      "body": "solo ld-ready ready",
       "paused": true,
       "nodes": 7,
       "online": 5,
@@ -588,15 +632,19 @@
       "dogs": [
         {
           "model": true,
-          "parentIsBody": true
+          "inBody": true,
+          "bones": 6,
+          "fallbackHidden": true
         }
       ],
       "dogCfg": 1,
       "geese": 2,
-      "pfModels": 44,
-      "pfDecor": 43,
-      "pfTotal": 43,
-      "pfLog": 43,
+      "pfModels": 32,
+      "pfDecor": 31,
+      "pfTotal": 31,
+      "pfLog": 31,
+      "pfDecorTotal": 12,
+      "pfDecorDone": 12,
       "shot": "shots/nodes-mobile.png",
       "problems": {
         "console": [],
@@ -621,7 +669,7 @@
         "path": "/",
         "open": false,
         "paused": false,
-        "body": "solo ld-ready route-farm"
+        "body": "solo ld-ready ready route-farm"
       },
       "back": {
         "path": "/nodes",

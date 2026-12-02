@@ -8,9 +8,10 @@
 //   这批模型的长边在 +z，我们的道具长边在 +x，所以需要 +90° 的朝向修正。
 
 import * as THREE from 'three';
-import { MODEL_IDS } from './model-ids.js?v=1.0.23';
-import { loadModel, cloneModel } from './glb-models.js?v=1.0.23';
-import { LITE } from './prefs.js?v=1.0.23';
+import { MODEL_IDS } from './model-ids.js?v=1.4.4';
+import { loadModel, cloneModel } from './glb-models.js?v=1.4.4';
+import { LITE } from './prefs.js?v=1.4.4';
+import { addSnowCap, flushSnowCaps } from './world.js?v=1.4.4';
 
 
 export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器真的拿到了新代码
@@ -83,6 +84,7 @@ const IDLE_IDS = [...new Set(DECOR.map((p) => p.id))].filter((id) => !EAGER_IDS.
 // 上面的分批必须覆盖它：漏掉某个 id 只是少了预热，但说明两处已经不一致了。
 const PLANNED = new Set([...EAGER_IDS, ...IDLE_IDS]);
 for (const id of MODEL_IDS) {
+  // farm-dog-723730 由 js/dog.js 直接 cloneModel（不在 PLAN/DECOR 里摆位），不算漏
   if (!PLANNED.has(id) && id !== 'farm-dog-723730') console.warn(`[models] ${id} 在 MODEL_IDS 里但没被 PLAN/DECOR 使用`);
 }
 
@@ -155,12 +157,14 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
       if (world.spinners && m.name === 'wheel') world.spinners.push(m);   // 只认名字正好是 wheel 的组（拖拉机也有 wheel-* 子网格，别一起转）
     });
     scene.add(g);
+    addSnowCap(g);   // 冬天：给模型朝上的面攒雪（非冬天是空操作）
   }]);
   const decorJobs = lite ? [] : DECOR.map((p) => [p.id, null, async () => {
     const g = await loadOne(p.id, timeout);
     place(g, p.x, p.z, p.yaw, p.s, groundHeight, p.dy || 0);
     g.userData.pf = p.id;
     scene.add(g);
+    addSnowCap(g);
   }]);
 
   // ⚠ 不要错开请求：模型是一堆很小的模块（同 URL 浏览器自己复用），错开 110ms×N 会让
@@ -187,6 +191,8 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
   }));
   // 没换上的道具：把自建版放出来（它们一开始是藏着的，见 world.js 的 buildScene）
   for (const p of PLAN) if (!swapped.has(p.key)) world.showFallback(p.key);
+  // 关键模型都摆好了 → 把它们的雪合并成一个 mesh（非冬天是空操作）
+  flushSnowCaps(scene);
   // 模型阶段到此结束：有模型拉不到时 ok < total，按计数推永远到不了顶部，
   // 所以这里显式把这一段进度收满（「这一阶段做完了」不等于「页面可以揭幕」——
   // 揭幕仍由 main.js 的首帧钩子决定）。
@@ -204,7 +210,7 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
       await job();
       window.__pfDecorDone = (window.__pfDecorDone || 0) + 1;
     } catch { /* 装饰拉不到就算了，不占位也不报错 */ }
-  })).catch(() => {});
+  })).then(() => { flushSnowCaps(scene); }).catch(() => {});   // 装饰的雪晚一步补上
   window.__pfDecorTotal = decorTotal;
   return ok;
 }

@@ -1,16 +1,18 @@
 // NPC·看门狗（2026-11-01 加）：服务端权威的守院狗 —— 守在鸡舍门口，发现**暴躁鸡**或**大白鹅**
 // 就冲上去咬（它不咬玩家、也不咬普通的探针鸡/网站鸡；自己打不倒）。
 //
-// 模型是本地 vendor/models/farm-dog-723730.glb（GLB，CC BY 4.0；署名内置在文件元数据里）。
-// 缺文件就退化成方块狗，玩法不受影响。
+// v1.4.3：按用户要求把看门狗换回随包的 GLB 模型（撤销 1.4.0 起的程序化低模）：
+// 模型是本地 vendor/models/farm-dog-723730.glb（GLB，CC BY 4.0；署名内置在文件元数据里），
+// 有骨架，loadModel() 换上后用腿骨/尾骨/头骨摆步态、摇尾巴、点头；
+// 缺文件或加载失败就退化成方块狗，玩法不受影响（发布包因此比 1.4.2 大约 +1.32 MB）。
 //
 // 对外接口与 Goose/Npc 一致（pos / st / update / pushBuf / setRemote / dispose / addTo），
 // 模型挂在 `chicken` 上：main.js 里 npc.chicken.* 的老路径（射线点选、名牌淡出、手机点击球）直接可用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.0.23';
-import { cloneModel } from './glb-models.js?v=1.0.23';
+import { sample, push } from './interp.js?v=1.4.4';
+import { cloneModel } from './glb-models.js?v=1.4.4';
 // 数值表在 creatures.js（hud.js 也用，但它不必为了几个数字加载 three）
-import { DOG } from './creatures.js?v=1.0.23';
+import { DOG } from './creatures.js?v=1.4.4';
 export { DOG };
 
 const DOG_ID = 'farm-dog-723730';   // 见 js/glb-models.js

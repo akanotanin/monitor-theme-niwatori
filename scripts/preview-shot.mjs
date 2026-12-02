@@ -15,7 +15,7 @@ const OUT = resolve(process.env.PREVIEW_OUT || '../preview.png');
 const W = Number(process.env.PREVIEW_W || 1600);
 const H = Number(process.env.PREVIEW_H || 900);
 const SPAWN = process.env.PREVIEW_SPAWN || '0,0';
-const YAW = process.env.PREVIEW_YAW || '3.1416';
+const YAW = process.env.PREVIEW_YAW || '3.72';
 
 const target = await (await fetch(`http://127.0.0.1:${PORT}/json/new?${encodeURIComponent('about:blank')}`, { method: 'PUT' })).json();
 const ws = new WebSocket(target.webSocketDebuggerUrl);
@@ -43,15 +43,31 @@ await sleep(5500);   // 等精细模型（约 5 MB）加载完再截
 await evalJS(`(() => {
   const f = window.__farm;
   if (!f) return;
-  f.camDist = 5.6;
-  f.camPitch = 0.36;
+  f.camDist = 6.8;
+  f.camPitch = 0.33;
   f.hud.banner('🐔 探针鸡农场', 600);
 })()`);
 await sleep(1800);
+// 数据层会弹「网络最差：平均 xxx ms」这类播报（约 6s 一次，且会被新数据重新触发），
+// 要等它连续几轮都不在再截 —— 预览图里别带临时提示。
+let calm = 0;
+for (let i = 0; i < 40; i++) {
+  const shown = await evalJS(`(() => { const b = document.getElementById('banner'); return !!(b && b.classList.contains('show')); })()`);
+  calm = shown ? 0 : calm + 1;
+  if (calm >= 4) break;
+  await sleep(300);
+}
 // 无头 Chrome 的鼠标默认停在画面中央 —— 会把那只鸡的悬浮详情卡弹出来挡住玩家。
 // 把指针挪到右下角空地，再等卡片淡出。
 await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: W - 10, y: H - 10 });
 await sleep(700);
+// 截之前把临时播报隐藏：数据层每 6 秒会重新弹「网络最差」，等它自然淡出经常等不到；
+// 预览图是静态物料，直接 display:none 最稳（不影响真实运行时的行为）。
+await evalJS(`(() => {
+  const b = document.getElementById('banner');
+  if (b) { b.classList.remove('show'); b.textContent = ''; b.style.display = 'none'; }
+})()`);
+await sleep(120);
 
 mkdirSync(dirname(OUT), { recursive: true });
 const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });

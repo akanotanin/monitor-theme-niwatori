@@ -1,19 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.0.23';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.0.23';
-import { Chicken } from './chicken.js?v=1.0.23';
-import { Npc } from './npc.js?v=1.0.23';
-import { Goose, GOOSE } from './goose.js?v=1.0.23';
-import { Dog, DOG } from './dog.js?v=1.0.23';
-import { Hud } from './hud.js?v=1.0.23';
-import { Net } from './net.js?v=1.0.23';
-import { SoloFarm } from './solo.js?v=1.0.23';
-import { Feathers, Dust } from './feathers.js?v=1.0.23';
-import { Sfx } from './sfx.js?v=1.0.23';
-import { decorate } from './models.js?v=1.0.23';
-import { LITE, CALM } from './prefs.js?v=1.0.23';
-import * as CFG from './config.js?v=1.0.23';
+import { Farm, CONF } from './data.js?v=1.4.4';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.4.4';
+import { Chicken } from './chicken.js?v=1.4.4';
+import { Npc } from './npc.js?v=1.4.4';
+import { Goose, GOOSE } from './goose.js?v=1.4.4';
+import { Dog, DOG } from './dog.js?v=1.4.4';
+import { Hud } from './hud.js?v=1.4.4';
+import { Net } from './net.js?v=1.4.4';
+import { SoloFarm } from './solo.js?v=1.4.4';
+import { Feathers, Dust } from './feathers.js?v=1.4.4';
+import { Sfx } from './sfx.js?v=1.4.4';
+import { decorate } from './models.js?v=1.4.4';
+import { LITE, CALM } from './prefs.js?v=1.4.4';
+import { createPost } from './post.js?v=1.4.4';
+import * as CFG from './config.js?v=1.4.4';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -24,6 +25,8 @@ const isTouch = matchMedia('(pointer: coarse)').matches
 // 站名：主题引导已从 Komari 的 /api/public 取到 sitename，写成标题（服务端也会替换 <title>，
 // 两边一致；取不到时保留服务端/默认标题）。
 const THEME = (typeof window !== 'undefined' && window.CP_THEME) || {};
+// 默认朝向（弧度）：朝西北看向鸡舍 + 水井那片主景；多人模式仍随机出生。
+const DEFAULT_YAW = 3.72;
 if (THEME.siteName) document.title = THEME.siteName;
 
 // ---------- 渲染 ----------
@@ -33,11 +36,37 @@ renderer.setPixelRatio(LITE ? 1 : Math.min(2, devicePixelRatio || 1));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// 整体调色：ACES 压缩高光（天光/白墙不再一片死白），暗部更实；曝光补一点，别整体压暗。
+// HUD 类的 3D 元素（天空穹顶、名牌、选中环）都标了 toneMapped:false，不受这里影响。
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
 $('app').appendChild(renderer.domElement);
 const canvas = renderer.domElement;
 
 const world = buildScene(renderer, { lite: LITE, calm: CALM });
 const { scene, camera } = world;
+// ---------- 后处理 ----------
+// 自研管线（post.js）：线性 HDR → bloom → ACES → 分级/暗角/颗粒。失败时退回直出，不影响可玩性。
+const post = (() => {
+  if (new URLSearchParams(location.search).get('post') === '0') return null;   // 调试/验收可关
+  try {
+    const p = createPost(renderer, {
+      tone: {
+        exposure: 1.0,
+        bloom: LITE ? 0 : 0.22,
+        saturation: 1.0,
+        contrast: 1.0,
+        vignette: 0.24,
+        grain: LITE ? 0 : 0.008,
+      },
+    });
+    renderer.toneMapping = THREE.NoToneMapping;   // 色调映射挪到合成 pass 里做
+    return p;
+  } catch (e) {
+    console.warn('[post] 后处理没启动，退回直出', e);
+    return null;
+  }
+})();
 
 // 光照预设：URL ?light=dusk 最优先（调试/截图用）；其次是主题设置（day / dusk / auto），
 // auto 由引导层按北京时间折成 day|dusk 再传进来。按 L 仍可在「白天 / 黄昏」之间切。
@@ -143,7 +172,7 @@ const _yaw = Number.isFinite(_yawQ) ? _yawQ : null;
 // ---------- 玩家 ----------
 const player = {
   pos: new THREE.Vector3(spawn0.x, groundHeight(spawn0.x, spawn0.z), spawn0.z),
-  vy: 0, yaw: _yaw != null ? _yaw : (THEME.multiplayer ? Math.random() * Math.PI * 2 : Math.PI),
+  vy: 0, yaw: _yaw != null ? _yaw : (THEME.multiplayer ? Math.random() * Math.PI * 2 : DEFAULT_YAW),
   hp: 100, koT: 0, score: 0,
   // 血量/倒地/啄倒数都只由服务端裁定（对齐原站：这里不再有本地结算分支）
 };
@@ -162,10 +191,10 @@ hud.updateBoard([{ id: 'me', name: `${myName}（玩家）`, score: 0, me: true }
 syncPlayerPlate();
 
 // ---------- 相机 ----------
-let camYaw = _yaw != null ? _yaw : Math.PI, camPitch = 0.42;
+let camYaw = _yaw != null ? _yaw : DEFAULT_YAW, camPitch = 0.33;   // 默认俯角低一点：多露一点天空
 // 竖屏手机横向视场窄：机位拉远一点，近处的鸡才不会一只名牌糊满屏。
 const PORTRAIT = innerWidth / innerHeight < 0.85;
-let camDist = PORTRAIT ? 7.2 : 5;
+let camDist = PORTRAIT ? 8.6 : 6.8;   // 默认视角拉远：主角与农场道具同框，不再贴脸
 const camTarget = new THREE.Vector3();
 const _camWant = new THREE.Vector3();
 let camDistCur = camDist;          // 实际机位距离（遇到障碍会被推近，松开再慢慢拉回）
@@ -573,7 +602,7 @@ function tapSelect(cx, cy) {
 // 选中反馈：脚下一圈金环扩散淡出
 const selRing = new THREE.Mesh(
   new THREE.RingGeometry(0.55, 0.78, 30),
-  new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
+  new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
 );
 selRing.rotation.x = -Math.PI / 2;
 selRing.visible = false;
@@ -1004,6 +1033,34 @@ function separateEntities() {
   }
 }
 
+// 名牌管理：按到相机的距离排序，只让最近 K 张显示（玩家自己的永远显示），
+// 远/近都做淡出，切换时用 dt 平滑 —— 鸡群扎堆时不会叠成一面墙。
+const _plateList = [];     // 复用数组：每帧不分配新对象
+function updatePlates(dt) {
+  _plateList.length = 0;
+  for (const npc of npcs.values()) {
+    const ch = npc.chicken;
+    if (!ch || !ch.sprite) continue;
+    _plateList.push({ s: ch.sprite, d: camera.position.distanceTo(ch.group.position) });
+  }
+  if (playerChicken && playerChicken.sprite) _plateList.push({ s: playerChicken.sprite, d: -1 });
+  _plateList.sort((a, b) => a.d - b.d);
+  const K = isTouch ? 3 : 5;          // 只留最近几张，桌面 5 / 手机 3
+  const ease = Math.min(1, dt * 9);
+  for (let i = 0; i < _plateList.length; i++) {
+    const { s, d } = _plateList[i];
+    const far = d < 0 ? 1 : d <= 24 ? 1 : d >= 38 ? 0 : 1 - (d - 24) / 14;
+    const near = d < 0 ? 1 : Math.max(0, Math.min(1, (d - 2.2) / 1.6));
+    const rank = d < 0 || i < K ? 1 : 0;
+    const want = Math.min(far, near, rank);
+    const m = s.material;
+    const o = m.opacity + (want - m.opacity) * ease;
+    m.opacity = o;
+    s.visible = o > 0.02;
+  }
+}
+
+
 // ---------- 主循环 ----------
 // 状态位（与 server/farm_server.py、js/chicken.js 三处必须一致）：DEAD 1 / PECK 2 / RUN 4 / FLAP 8 / PREEN 16
 const ST_FLEE = 32, ST_FIGHT = 64;
@@ -1122,17 +1179,10 @@ function tickBody(now) {
   // ---- 实体间软分离：玩家 / 鸡 / 其他玩家不许叠在一起 ----
   separateEntities();
 
-  // ---- 名牌远处淡出：鸡群扎堆时不再糊住半个屏幕 ----
-  for (const npc of npcs.values()) {
-    const s = npc.chicken.sprite;
-    if (!s) continue;
-    const d = camera.position.distanceTo(npc.chicken.group.position);
-    const o = d <= 24 ? 1 : d >= 38 ? 0 : 1 - (d - 24) / 14;
-    if (Math.abs(s.material.opacity - o) > 0.01) {
-      s.material.opacity = o;
-      s.visible = o > 0.02;
-    }
-  }
+  // ---- 名牌管理：只给最近的 K 只鸡亮名牌 + 远近淡出 ----
+  // 以前每只鸡都挂一张 380×170 的卡，四五只凑在一起就叠成一面墙、把玩家糊住；
+  // 现在按到相机的距离排序，只有最近 K 张可见（玩家自己的永远可见），并做平滑淡入淡出。
+  updatePlates(dt);
 
   // ---- 相机：参考站的手感（距离默认 5，目标点抬到胸口高度，机位不穿地） ----
   camTarget.lerp(
@@ -1230,7 +1280,8 @@ function tickBody(now) {
   feathers.update(dt);
   dust.update(dt);
   world.update(dt);               // 云飘 / 风车水车转（纯装饰，不影响逻辑）
-  renderer.render(scene, camera);
+  if (post) post.render(scene, camera, dt);
+  else renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
 
@@ -1243,6 +1294,7 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   // 关掉阴影的档位没有阴影贴图要换：不调 world.resize，省掉一次 mapSize 变更与纹理释放
   if (!LITE) world.resize(innerWidth < 760 ? 1024 : 2048);
+  post?.resize(renderer.domElement.width, renderer.domElement.height);
 });
 
 // ---------- 操作说明（底部中置一条，桌面/手机文案不同）----------

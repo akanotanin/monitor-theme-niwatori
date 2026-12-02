@@ -2,7 +2,7 @@
   "name": "niwatori",
   "short": "niwatori",
   "description": "把 Monitor 的实时监控数据做成一座可玩的 3D 小鸡农场。",
-  "version": "1.0.23",
+  "version": "1.4.4",
   "author": "akanotanin",
   "url": "https://github.com/akanotanin/monitor-theme-niwatori",
   "config": [
@@ -65,6 +65,35 @@
     {
       "type": "title",
       "label": "画面与声音"
+    },
+    {
+      "type": "select",
+      "key": "season",
+      "label": "季节",
+      "default": "autumn",
+      "options": [
+        {
+          "value": "auto",
+          "label": "自动（按访客本地月份）"
+        },
+        {
+          "value": "spring",
+          "label": "春"
+        },
+        {
+          "value": "summer",
+          "label": "夏"
+        },
+        {
+          "value": "autumn",
+          "label": "秋"
+        },
+        {
+          "value": "winter",
+          "label": "冬"
+        }
+      ],
+      "help": "决定草色、地面、作物、秋天的落叶与南瓜、冬天菜园休耕与冷光（只影响观感，不影响数据）。默认「秋」：一年四季都是秋天，画面最亮、装饰最全（落叶 + 南瓜）。选「自动」才按访问者浏览器本地月份切换：3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬，每月 1 日 0 点换季（12 月 1 日会入冬变灰）。固定某一档后所有访客都看到同一季；访客也可在网址加 ?season=spring|summer|autumn|winter 临时覆盖。"
     },
     {
       "type": "select",
