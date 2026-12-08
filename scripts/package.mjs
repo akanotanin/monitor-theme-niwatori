@@ -145,6 +145,10 @@ const stripHtmlComments = (buf) =>
 for (const f of files) {
   const raw = await readFile(f.full);
   const data = normalizeText(f.name === 'dist/index.html' ? stripHtmlComments(raw) : raw, f.name);
+  // 发布产物门禁：strip 若被改坏/绕过，宁可打包失败，也不把开发注解带上公网。
+  if (f.name === 'dist/index.html' && data.includes(Buffer.from('<!--'))) {
+    throw new Error('发布包 index.html 仍含 HTML 注释：检查 stripHtmlComments');
+  }
   parts.push(header(f.name, data.length, EPOCH * 1000), data);
   const pad = (BLOCK - (data.length % BLOCK)) % BLOCK;
   if (pad) parts.push(Buffer.alloc(pad, 0));
