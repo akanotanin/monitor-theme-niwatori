@@ -138,8 +138,13 @@ const normalizeText = (buf, name) => {
 };
 
 const parts = [];
+// 发布包里的 index.html 是访客能直接 View Source 的公开页面：源码里的说明注释
+// 只留在仓库的 dist/index.html，进 tar 之前剥掉（内联的是 importmap，无 JS 注释）。
+const stripHtmlComments = (buf) =>
+  Buffer.from(buf.toString('utf8').replace(/<!--[\s\S]*?-->/g, ''), 'utf8');
 for (const f of files) {
-  const data = normalizeText(await readFile(f.full), f.name);
+  const raw = await readFile(f.full);
+  const data = normalizeText(f.name === 'dist/index.html' ? stripHtmlComments(raw) : raw, f.name);
   parts.push(header(f.name, data.length, EPOCH * 1000), data);
   const pad = (BLOCK - (data.length % BLOCK)) % BLOCK;
   if (pad) parts.push(Buffer.alloc(pad, 0));

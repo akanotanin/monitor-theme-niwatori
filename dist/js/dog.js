@@ -9,10 +9,10 @@
 // 对外接口与 Goose/Npc 一致（pos / st / update / pushBuf / setRemote / dispose / addTo），
 // 模型挂在 `chicken` 上：main.js 里 npc.chicken.* 的老路径（射线点选、名牌淡出、手机点击球）直接可用。
 import * as THREE from 'three';
-import { sample, push } from './interp.js?v=1.4.5';
-import { cloneModel } from './glb-models.js?v=1.4.5';
+import { sample, push } from './interp.js?v=1.4.6';
+import { cloneModel } from './glb-models.js?v=1.4.6';
 // 数值表在 creatures.js（hud.js 也用，但它不必为了几个数字加载 three）
-import { DOG } from './creatures.js?v=1.4.5';
+import { DOG } from './creatures.js?v=1.4.6';
 export { DOG };
 
 const DOG_ID = 'farm-dog-723730';   // 见 js/glb-models.js

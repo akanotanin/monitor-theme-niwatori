@@ -18,8 +18,8 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=1.4.5">
-<link rel="stylesheet" href="./theme.css?v=1.4.5">
+<link rel="stylesheet" href="./style.css?v=1.4.6">
+<link rel="stylesheet" href="./theme.css?v=1.4.6">
 <!-- 首屏关键资源提前建连/预取：3D 引擎是最大的单个文件（671 KB），
      main.js 要等 theme-boot 的两次 fetch 之后才 import 它 —— 不预热的话这段时间网络空转。
      ★ 只在真的支持 WebGL2 时才预取：没有 WebGL2 的访客会被 theme-boot 降级到「列表模式」，
@@ -38,7 +38,7 @@
   } catch (e) { /* 探测失败就当没有 WebGL2：农场起不来会走列表降级 */ }
 </script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
-<script type="module" src="./js/theme-boot.js?v=1.4.5"></script>
+<script type="module" src="./js/theme-boot.js?v=1.4.6"></script>
 </head>
 <body>
 <div id="app"></div>
