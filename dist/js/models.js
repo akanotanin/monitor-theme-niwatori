@@ -8,10 +8,10 @@
 //   这批模型的长边在 +z，我们的道具长边在 +x，所以需要 +90° 的朝向修正。
 
 import * as THREE from 'three';
-import { MODEL_IDS } from './model-ids.js?v=1.5.0';
-import { loadModel, cloneModel } from './glb-models.js?v=1.5.0';
-import { LITE } from './prefs.js?v=1.5.0';
-import { addSnowCap, flushSnowCaps } from './world.js?v=1.5.0';
+import { MODEL_IDS } from './model-ids.js?v=1.6.0';
+import { loadModel, cloneModel } from './glb-models.js?v=1.6.0';
+import { LITE } from './prefs.js?v=1.6.0';
+import { addSnowCap, flushSnowCaps } from './world.js?v=1.6.0';
 
 
 export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器真的拿到了新代码
@@ -19,11 +19,11 @@ export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器
 /** 替换自建道具：key 必须与 js/world.js 里 buildObstacles() 的 `${type}@${x},${z}` 完全一致 */
 const PLAN = [
   { key: 'tractor@13.5,-6.5', id: 'compact-tractor-35b84b', yaw: Math.PI / 2 - 0.55, s: 1.05 },
-  { key: 'well@-2,-18', id: 'roofed-well-43a2fc', yaw: 0.3, s: 1.0 },
+  { key: 'well@-2,-18', id: 'stone-well-b2dfcd', yaw: 0.3, s: 1.45 },
   { key: 'barrow@12.4,3.3', id: 'wheelbarrow-0f8406', yaw: Math.PI / 2 + 1.15, s: 1.0 },
   { key: 'scarecrow@12.8,8.2', id: 'scarecrow-334079', yaw: 0.45, s: 1.0 },
   { key: 'crate@-6.4,-6.2', id: 'wooden-crate-e46521', yaw: 0.2, s: 1.6 },
-  { key: 'trough@9,11', id: 'plank-trough-baf3d5', yaw: 0, s: 1.0 },
+  { key: 'trough@9,11', id: 'water-trough-df3ced', yaw: 0, s: 1.45 },
   // 草垛 ×5（同一个模块只会下载一次，浏览器自己复用）
   { key: 'hay@6,-12', id: 'hay-bale-079e8c', yaw: 0.2, s: 2.2 },
   { key: 'hay@-15,10', id: 'hay-bale-079e8c', yaw: 1.1, s: 2.2 },
@@ -36,22 +36,22 @@ const PLAN = [
   { key: 'picnic@20.6,16.4', id: 'heavy-timber-picnic-table-1ac060', yaw: 0.35, s: 1.0 },
   // 主建筑：鸡舍（架高的木质鸡舍 + 坡道 + 产蛋箱）与草料棚
   { key: 'coop@-11,-9.65', id: 'chicken-coop-371f97', yaw: Math.PI / 2, s: 1.7 },
-  { key: 'shed@-20,-6', id: 'open-woodshed-050a0a', yaw: Math.PI * 0.5, s: 1.0 },
+  { key: 'shed@-20,-6', id: 'open-stable-dbf2d5', yaw: Math.PI * 0.5, s: 0.85 },
   { key: 'tower@17.5,-20', id: 'fire-lookout-tower-75a129', yaw: Math.PI * 0.15, s: 0.8 },
-  { key: 'woodpile@-15.8,-8.6', id: 'firewood-stack-8a2899', yaw: 0.4, s: 1.35 },
+  { key: 'woodpile@-15.8,-8.6', id: 'firewood-stack-810f49', yaw: 0.4, s: 0.8 },
   { key: 'burro@16.2,-2.6', id: 'burro-with-marigold-panniers-1f04ab', yaw: -0.9, s: 1.35 },  // 驮货的驴（1.0 时肩高只有 0.8m，太小，用户报过）
   { key: 'waterwheel', id: 'stream-water-wheel-ea2d68', yaw: 0, s: 0.6 },
-  // 树：散栽的换成橡树/阔叶树，果园 5 棵换成苹果树
+  // 树：散栽的换成橡树/阔叶树，果园 5 棵换成苹果树（其中一棵是李树，多个品种不单调）
   { key: 'tree@16,15', id: 'oak-tree-50ee7c', yaw: 0.4, s: 0.75 },
   { key: 'tree@-18,-15', id: 'broadleaf-oak-997c22', yaw: 1.2, s: 0.75 },
   { key: 'tree@19,-7', id: 'oak-tree-50ee7c', yaw: 2.1, s: 0.8 },
   { key: 'tree@-6,17', id: 'broadleaf-oak-997c22', yaw: 0.2, s: 0.7 },
   { key: 'tree@-19,4', id: 'oak-tree-50ee7c', yaw: 1.7, s: 0.72 },
-  { key: 'tree@-21,12.5', id: 'orchard-apple-tree-b21f85', yaw: 0.5, s: 0.85 },
-  { key: 'tree@-18,15.5', id: 'orchard-apple-tree-b21f85', yaw: 1.4, s: 0.85 },
-  { key: 'tree@-22,18.5', id: 'orchard-apple-tree-b21f85', yaw: 2.6, s: 0.8 },
-  { key: 'tree@-24,15.2', id: 'orchard-apple-tree-b21f85', yaw: 0.9, s: 0.9 },
-  { key: 'tree@-19.5,19.5', id: 'orchard-apple-tree-b21f85', yaw: 3.4, s: 0.82 },   // 池塘水车（模型里能转的轮子会被 world.spinners 接管）
+  { key: 'tree@-21,12.5', id: 'apple-tree-ef0ba0', yaw: 0.5, s: 1.12 },
+  { key: 'tree@-18,15.5', id: 'apple-tree-ef0ba0', yaw: 1.4, s: 1.1 },
+  { key: 'tree@-22,18.5', id: 'plum-tree-565179', yaw: 2.6, s: 1.2 },
+  { key: 'tree@-24,15.2', id: 'apple-tree-ef0ba0', yaw: 0.9, s: 1.18 },
+  { key: 'tree@-19.5,19.5', id: 'apple-tree-ef0ba0', yaw: 3.4, s: 1.08 },   // 池塘水车（模型里能转的轮子会被 world.spinners 接管）
 ];
 
 /** 纯新增装饰（没有碰撞，只是好看） */
@@ -70,10 +70,40 @@ const DECOR = [
   // 围栏外的"邻居农场"：远景地标，给场地做出纵深
   { id: 'grain-silo-58ca67', x: 30.5, z: 6, yaw: 0.3, s: 1.0 },
   // 邻居家：原 miner's shack 就是一块坡顶平板 + 两根交叉梁，太简陋 → 换成带门廊/烟囱/原木墙的小屋
-  { id: 'porch-log-cabin-d2f3ef', x: 31, z: -9, yaw: 3.83, s: 0.72 },
+  { id: 'gabled-farmhouse-c7534f', x: 31, z: -9, yaw: 3.83, s: 0.85 },
+  // —— 生活小物（四季常驻）——
+  { id: 'feed-sack-c84641', x: -13.1, z: -6.8, yaw: 0.4, s: 1.15 },
+  { id: 'watering-can-b22758', x: 13.3, z: 10.5, yaw: 0.7, s: 1.25 },
+  { id: 'signpost-0bf523', x: 2.0, z: 7.1, yaw: -0.4, s: 0.95 },
+  { id: 'log-stump-1d65a5', x: -18.6, z: -2.4, yaw: 0.3, s: 1.0 },
+  { id: 'mushroom-cluster-f2e3ba', x: -6.6, z: 16.2, yaw: 0.2, s: 1.8, seasons: ['spring', 'summer', 'autumn'] },
+  { id: 'mushroom-cluster-f2e3ba', x: 18.4, z: 14.6, yaw: 1.5, s: 1.6, seasons: ['spring', 'summer', 'autumn'] },
+  // —— 作物（按季节显隐；冬天菜园休耕，不出现）——
+  { id: 'sunflower-80ce15', x: 16.4, z: 3.75, yaw: 0.2, s: 1.0, seasons: ['summer', 'autumn'] },
+  { id: 'sunflower-80ce15', x: 17.6, z: 3.6, yaw: 1.1, s: 1.08, seasons: ['summer', 'autumn'] },
+  { id: 'sunflower-80ce15', x: 18.8, z: 3.8, yaw: 2.2, s: 0.95, seasons: ['summer', 'autumn'] },
+  { id: 'sunflower-80ce15', x: 20.0, z: 3.55, yaw: 3.1, s: 1.03, seasons: ['summer', 'autumn'] },
+  { id: 'pumpkin-crop-7de137', x: 15.5, z: 12.7, yaw: 0.5, s: 0.9, seasons: ['autumn'] },
+  { id: 'pumpkin-crop-7de137', x: 17.2, z: 12.4, yaw: 1.6, s: 0.82, seasons: ['autumn'] },
+  { id: 'pumpkin-crop-7de137', x: 19.0, z: 12.8, yaw: 2.4, s: 0.88, seasons: ['autumn'] },
+  // —— 冬季专属（雪人替掉 world.js 里的自建雪人；雪压柴堆/雪松/矮松只在冬天出现）——
+  { id: 'snowman-18c02d', x: -4.6, z: -6.4, yaw: 0.3, s: 1.1, seasons: ['winter'] },
+  { id: 'snow-capped-log-pile-8719e7', x: -17.7, z: -10.5, yaw: 0.5, s: 0.85, seasons: ['winter'] },
+  { id: 'snow-laden-spruce-36716e', x: 28.6, z: -17.2, yaw: 0.4, s: 1.2, seasons: ['winter'] },
+  { id: 'snow-laden-spruce-36716e', x: -28.4, z: 16.6, yaw: 1.7, s: 1.1, seasons: ['winter'] },
+  { id: 'dwarf-pine-mat-faee77', x: -22.6, z: -9.8, yaw: 0.8, s: 0.9, seasons: ['winter'] },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** 当前季节：world.js 的 buildScene 会把最终季节写到 <html data-season>；模块顶层求值时它还没写，所以用到时再读。 */
+function seasonNow() {
+  try { return document.documentElement.dataset.season || 'autumn'; } catch { return 'autumn'; }
+}
+/** 按季节过滤 DECOR（没有 seasons 的条目四季常驻；雪人/雪松只在 winter、南瓜只在 autumn…） */
+function decorForSeason(season = seasonNow()) {
+  return DECOR.filter((p) => !p.seasons || p.seasons.includes(season));
+}
 
 /** 首屏真正「必须马上到位」的模型 = PLAN 里要替换自建道具的那批（swap）。
  *  纯装饰（DECOR：芦苇/睡莲/小船/邻居小屋）晚一步再到也不影响第一眼，
@@ -129,7 +159,11 @@ for (const id of EAGER_IDS) loadModel(id).catch(() => {});
 if (!LITE) {
   const pumpIdle = () => {
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 1200));
-    idle(() => { for (const id of IDLE_IDS) loadModel(id).catch(() => {}); }, { timeout: 3000 });
+    idle(() => {
+      // 只预取当前季节用得上的装饰：冬天不拉向日葵/南瓜，夏天不拉雪人
+      const want = new Set(decorForSeason().map((p) => p.id));
+      for (const id of want) if (!EAGER_IDS.includes(id)) loadModel(id).catch(() => {});
+    }, { timeout: 3000 });
   };
   pumpIdle();
 }
@@ -159,7 +193,7 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
     scene.add(g);
     addSnowCap(g);   // 冬天：给模型朝上的面攒雪（非冬天是空操作）
   }]);
-  const decorJobs = lite ? [] : DECOR.map((p) => [p.id, null, async () => {
+  const decorJobs = lite ? [] : decorForSeason().map((p) => [p.id, null, async () => {
     const g = await loadOne(p.id, timeout);
     place(g, p.x, p.z, p.yaw, p.s, groundHeight, p.dy || 0);
     g.userData.pf = p.id;

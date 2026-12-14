@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.5.0';
-import { createWeather } from './weather.js?v=1.5.0';
+import { resolveSeason } from './season.js?v=1.6.0';
+import { createWeather } from './weather.js?v=1.6.0';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -1130,7 +1130,8 @@ function buildGardenBeds(d) {
 }
 
 // 冬天专属装饰：菜畦盖雪、菜园边草垛、雪人、散落雪堆（只影响观感，不参与碰撞）
-function buildWinterExtra(d, rand) {
+// lite 档不加载 DECOR（含精细雪人模型），所以这里保留一个自建雪人当省流量档的替补。
+function buildWinterExtra(d, rand, lite = false) {
   // 菜畦盖一层雪（畦面 + 木框顶沿都压白）
   for (const b of GARDEN_BEDS) {
     const w = b.x1 - b.x0;
@@ -1142,8 +1143,8 @@ function buildWinterExtra(d, rand) {
     d.add('hay', G.cyl12, hx, hy + 0.3, hz, [0, hx, 0], [0.6, 0.6, 0.6]);
     d.add('hayDark', G.cyl12, hx, hy + 0.62, hz, [0, hx, 0], [0.5, 0.18, 0.5]);
   }
-  // 雪人：三个雪球 + 胡萝卜鼻子 + 两根树枝手臂 + 煤球眼睛
-  {
+  // 雪人：三个雪球 + 胡萝卜鼻子 + 两根树枝手臂 + 煤球眼睛（常规档由 models.js 的精细雪人 GLB 负责）
+  if (lite) {
     const sx = 4.2, sz = 8.6, sy = groundHeight(sx, sz);
     d.add('white', G.ico, sx, sy + 0.44, sz, [0, 0.4, 0], [0.44, 0.44, 0.44]);
     d.add('white', G.ico, sx, sy + 1.02, sz, [0, 1.1, 0], [0.32, 0.32, 0.32]);
@@ -2550,7 +2551,7 @@ export function buildScene(renderer, opts = {}) {
   }
 
   // 冬天：菜畦盖雪 / 草垛 / 雪人 / 雪堆（用独立种子，别动主 rand 序列）
-  if (SEASON === 'winter') buildWinterExtra(deco, mulberry32(303));
+  if (SEASON === 'winter') buildWinterExtra(deco, mulberry32(303), lite);
   const decoMeshes = deco.build(scene);
   // 冬天：给自建道具的朝上面攒雪（GLB 精细模型的雪由 js/models.js 收尾时补上）
   if (SEASON === 'winter') {
