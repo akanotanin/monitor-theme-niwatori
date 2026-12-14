@@ -94,9 +94,10 @@ function ring(c, cx, cy, r, pct, color, label) {
 }
 
 // 名牌尺寸：探针鸡（大号数据牌）/ 网站鸡（紧凑卡片）/ 玩家
+// ch = 紧凑态高度（画布顶部的窄条）；默认远处只显示紧凑牌，走近（<4m）或需要细看才展开整张
 const PLATE = {
-  probe: { w: 380, h: 170, sw: 2.9, sh: 1.3, y: 1.45 },
-  web: { w: 280, h: 110, sw: 2.2, sh: 0.86, y: 1.3 },
+  probe: { w: 380, h: 170, sw: 2.9, sh: 1.3, y: 1.45, ch: 78 },
+  web: { w: 280, h: 110, sw: 2.2, sh: 0.86, y: 1.3, ch: 64 },
   player: { w: 256, h: 76, sw: 1.5, sh: 0.45, y: 1.16 },
 };
 // 名牌整体缩小一档：桌面 0.88（几张并排时不至于糊住玩家），手机 0.66（420px 宽屏上两张就满屏）
@@ -124,6 +125,7 @@ export class Chicken {
     this.limp = false;      // 探针/探测点失联 → 直接躺尸（与"被啄倒"的临时 koT 分开，不会自己站起来）
     this.info = null;
     this._sig = '';
+    this.compact = false;   // 名牌紧凑态（远/常态）；靠近或被选中时展开完整牌
 
     // 选羽色：指定色号 > 指定色值（派生深浅）> 随机
     if (colorIdx == null) colorIdx = color == null ? Math.floor(Math.random() * PALETTES.length) : null;
@@ -266,18 +268,32 @@ export class Chicken {
   buildPlate() {
     const P = PLATE[this.kind] || PLATE.probe;
     this.plate = P;
-    const c = document.createElement('canvas');
-    c.width = P.w; c.height = P.h;
-    this.plateCanvas = c;
-    this.plateCtx = c.getContext('2d');
-    this.tex = new THREE.CanvasTexture(c);
-    // ⚠ 关掉 mipmap：名牌贴图是“圆角黑卡 + 四角全透明”，mip 链会把圆角轮廓糊成一块
-    //   满幅的低透明度矩形 —— 在浅色地面（土路/沙地）上看就是卡片外面多一层“透明膜”
+    // ⚠ 关掉 mipmap：名牌贴图是"圆角黑卡 + 四角全透明"，mip 链会把圆角轮廓糊成一块
+    //   满幅的低透明度矩形 —— 在浅色地面（土路/沙地）上看就是卡片外面多一层"透明膜"
     //   （用户 2026-11-01 截图报过）。代价是远距离文字略糙，用各向异性补一点。
-    this.tex.generateMipmaps = false;
-    this.tex.minFilter = THREE.LinearFilter;
-    this.tex.anisotropy = 4;
-    this.tex.colorSpace = THREE.SRGBColorSpace;
+    // ⚠ Sprite 的 shader 不吃 texture.repeat/offset（不是把 UV 裁一下就能切窄条），
+    //   所以紧凑态用独立的小画布 + 独立贴图，切态时只换 material.map。
+    const mkTex = (h) => {
+      const cv = document.createElement('canvas');
+      cv.width = P.w; cv.height = h;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.generateMipmaps = false;
+      tex.minFilter = THREE.LinearFilter;
+      tex.anisotropy = 4;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return { cv, ctx: cv.getContext('2d'), tex };
+    };
+    const full = mkTex(P.h);
+    this.plateCanvas = full.cv;
+    this.plateCtx = full.ctx;
+    this.ctxFull = full.ctx;
+    this.tex = full.tex;
+    this.texFull = full.tex;
+    if (P.ch) {
+      const comp = mkTex(P.ch);
+      this.texCompact = comp.tex;
+      this.ctxCompact = comp.ctx;
+    }
     // ⚠ depthWrite 必须关：SpriteMaterial 默认 depthWrite=true，名牌四角虽是全透明，却照样写深度。
     //   土路/场院/接触阴影这些“贴花”都是 transparent + depthWrite:false，排序稍一变（真机/手机上很常见）
     //   就会被名牌的透明四角挡掉 → 露出一块**直角矩形**的底色（草地上就是一块浅绿色膜，用户截图报过）。
@@ -303,9 +319,25 @@ export class Chicken {
       const k = Math.max(0.45, Math.min(1, d / 8)) * PLATE_ZOOM;
       if (k !== this._plateK) {
         this._plateK = k;
-        this.sprite.scale.set(P.sw * k, P.sh * k, 1);
+        const hs = (this.compact && P.ch) ? P.ch / P.h : 1;
+        this.sprite.scale.set(P.sw * k, P.sh * hs * k, 1);
       }
     };
+    this.drawPlate();
+  }
+
+  /** 紧凑态开关（只有探针鸡/网站鸡有紧凑版）：换独立小贴图 + 改高宽比 */
+  setCompact(on) {
+    const P = this.plate;
+    if (!P || !P.ch || !this.texCompact) return;
+    on = !!on;
+    if (on === this.compact) return;
+    this.compact = on;
+    this.tex = on ? this.texCompact : this.texFull;
+    this.plateCtx = on ? this.ctxCompact : this.ctxFull;
+    this.sprite.material.map = this.tex;
+    this.sprite.material.needsUpdate = true;
+    this._plateK = null;          // 下一帧 onBeforeRender 重算高宽比
     this.drawPlate();
   }
 
@@ -414,6 +446,7 @@ export class Chicken {
 
   // 探针鸡：国旗 + 名称 + CPU/内存圆环 + 运行指标三行 + 机型行 + 徽章 + 血条
   drawProbePlate() {
+    if (this.compact) return this.drawProbeCompact();
     const c = this.plateCtx, W = this.plate.w, H = this.plate.h;
     const i = this.info || {};
     c.clearRect(0, 0, W, H);
@@ -466,8 +499,38 @@ export class Chicken {
     this.tex.needsUpdate = true;
   }
 
+  // 紧凑牌（探针鸡）：国旗 + 名字 + 双环 + 血条 —— 独立 380×78 画布，远处不压场景
+  drawProbeCompact() {
+    const c = this.plateCtx, W = this.plate.w, H = this.plate.ch;
+    const i = this.info || {};
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(38,32,24,0.72)';
+    roundRect(c, 2, 2, W - 4, H - 4, 14); c.fill();
+    this.drawFlag(c, i.code, 12, 12, 42, 28, '🌐');
+    c.fillStyle = '#f6eeda';
+    c.font = 'bold 22px "Microsoft YaHei","PingFang SC",sans-serif';
+    c.textBaseline = 'middle';
+    let name = String(i.title || '');
+    while (name.length > 4 && c.measureText(name).width > W - 64 - 124) name = name.slice(0, -2);
+    c.fillText(name, 64, 27);
+    const rings = i.rings || [];
+    const rx = [W - 92, W - 42];
+    rings.slice(0, 2).forEach((r, k) => {
+      const txt = r.text != null ? String(r.text) : `${Math.round(r.pct || 0)}%`;
+      ring(c, rx[k], 27, 14, (r.pct || 0) / 100, r.color || loadColor((r.pct || 0) / 100), txt);
+      c.font = '10px "Microsoft YaHei",sans-serif';
+      c.fillStyle = '#c9bda6';
+      c.textAlign = 'center';
+      c.fillText(String(r.label || '').replace(/ms|%/g, ''), rx[k], 51);
+      c.textAlign = 'left';
+    });
+    this.hpBar(c, 12, H - 12, W - 24, 5);
+    this.tex.needsUpdate = true;
+  }
+
   // 网站鸡：国旗 + 名称 + 在测数量与平均延迟 + 探测目标域名 + 徽章 + 血条
   drawWebPlate() {
+    if (this.compact) return this.drawWebCompact();
     const c = this.plateCtx, W = this.plate.w, H = this.plate.h;
     const i = this.info || {};
     c.clearRect(0, 0, W, H);
@@ -500,6 +563,28 @@ export class Chicken {
     if (sub) c.fillText(sub, 16, 88);
 
     this.hpBar(c, 14, H - 17, W - 28, 6);
+    this.tex.needsUpdate = true;
+  }
+
+  // 紧凑牌（网站鸡）：国旗 + 名字 + 平均延迟 + 血条（独立 280×64 画布）
+  drawWebCompact() {
+    const c = this.plateCtx, W = this.plate.w, H = this.plate.ch;
+    const i = this.info || {};
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = 'rgba(38,32,24,0.72)';
+    roundRect(c, 2, 2, W - 4, H - 4, 14); c.fill();
+    this.drawFlag(c, i.code, 12, 10, 40, 27, '🌐');
+    c.fillStyle = '#f6eeda';
+    c.font = 'bold 21px "Microsoft YaHei","PingFang SC",sans-serif';
+    c.textBaseline = 'middle';
+    let name = String(i.title || '');
+    while (name.length > 4 && c.measureText(name).width > W - 64 - 14) name = name.slice(0, -2);
+    c.fillText(name, 62, 23);
+    const lat = (i.rings || [])[0];
+    c.font = 'bold 17px "Microsoft YaHei",sans-serif';
+    c.fillStyle = lat && lat.text != null ? (lat.color || '#cfe8b0') : '#9db884';
+    c.fillText(lat && lat.text != null ? `平均 ${lat.text} ms` : '检测中…', 14, 43);
+    this.hpBar(c, 12, H - 9, W - 24, 4);
     this.tex.needsUpdate = true;
   }
 
@@ -668,6 +753,7 @@ export class Chicken {
       if (o.material && o.material.map) o.material.map.dispose();
       if (o.material) o.material.dispose();
     });
-    this.tex?.dispose();
+    this.texFull?.dispose();
+    this.texCompact?.dispose();
   }
 }

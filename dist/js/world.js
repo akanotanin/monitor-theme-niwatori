@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.4.6';
-import { createWeather } from './weather.js?v=1.4.6';
+import { resolveSeason } from './season.js?v=1.5.0';
+import { createWeather } from './weather.js?v=1.5.0';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -100,12 +100,12 @@ function mulberry32(seed) {
 //      （用户截图里最明显的就是拼接线）；
 //   2) 别太花：第一版 700 个硬边椭圆、alpha 0.3，俯视像迷彩 —— 改成柔边贴片 + 低透明度，
 //      数量降下来，整体读成"草地有深浅"，而不是"地上画了一堆圈"。
-const GROUND_BASE = { spring: '#95b869', summer: '#7fa258', autumn: '#9b9f62', winter: '#a7ac9a' };
+const GROUND_BASE = { spring: '#9ac06c', summer: '#7aa152', autumn: '#9b9f62', winter: '#e2e9f0' };
 const GROUND_PATCH = {
-  spring: ['#84a95a', '#acca78'],
-  summer: ['#587f44', '#7fa663'],
+  spring: ['#88ae5c', '#b2ce80'],
+  summer: ['#527a40', '#7ba45f'],
   autumn: ['#86814a', '#b3a86e'],
-  winter: ['#9aa08c', '#c9cec2'],
+  winter: ['#c9d5e2', '#f8fbff'],
 };
 // 各向异性过滤档位：buildScene 里按 GPU 能力设一次。默认 1 时，地面/土路这类掠射角上的
 // 大贴图会被 mipmap 糊成一片（近处草纹全丢），这是最便宜的一档清晰度提升。
@@ -135,7 +135,7 @@ const GROUND_BLADE = {
   spring: ['rgba(104,148,66,0.5)', 'rgba(140,180,88,0.45)', 'rgba(86,124,54,0.45)', 'rgba(164,200,110,0.35)'],
   summer: ['rgba(86,124,58,0.5)', 'rgba(112,152,74,0.45)', 'rgba(70,104,48,0.45)', 'rgba(138,176,92,0.35)'],
   autumn: ['rgba(134,130,68,0.45)', 'rgba(164,152,84,0.4)', 'rgba(112,110,58,0.45)', 'rgba(184,172,104,0.35)'],
-  winter: ['rgba(128,138,116,0.45)', 'rgba(152,160,138,0.4)', 'rgba(108,118,98,0.45)', 'rgba(176,182,164,0.35)'],
+  winter: ['rgba(172,189,210,0.42)', 'rgba(255,255,255,0.4)', 'rgba(146,165,190,0.38)', 'rgba(208,222,238,0.35)'],
 };
 
 function groundTexture(season) {
@@ -348,6 +348,7 @@ const MAT = {
   trunk: new THREE.MeshLambertMaterial({ color: 0x7a5230 }),
   leaf: new THREE.MeshLambertMaterial({ color: 0x5f7f4a }),
   leaf2: new THREE.MeshLambertMaterial({ color: 0x6f8c56 }),
+  pine: new THREE.MeshLambertMaterial({ color: 0x4f6a44 }),
   rock: new THREE.MeshLambertMaterial({ color: 0x9a9a92, flatShading: true }),
   hill: new THREE.MeshLambertMaterial({ color: 0x7f9a62 }),
   grass: new THREE.MeshLambertMaterial({ color: 0x7c9b56 }),
@@ -370,7 +371,7 @@ const MAT = {
   wallFar: new THREE.MeshLambertMaterial({ color: 0xe8e0cc }),
   roofFar: new THREE.MeshLambertMaterial({ color: 0x8a4a3f }),
   silo: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
-  cloud: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8899aa, emissiveIntensity: 0.12, fog: false }),
+  cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),
   apple: new THREE.MeshLambertMaterial({ color: 0xc23b2e }),
   wheat: new THREE.MeshLambertMaterial({ color: 0xd9bf6a }),
   pumpkin: new THREE.MeshLambertMaterial({ color: 0xd97a2a, flatShading: true }),
@@ -576,6 +577,7 @@ let SNOW_TRIS = [];                // 待合并的三角形（世界坐标）
 const SNOW_KEYS = new Set([
   'fence', 'fenceTop', 'coopRoof', 'coopWall', 'coopTrim', 'trough', 'hay', 'hayDark',
   'trunk', 'rock', 'stone', 'plank', 'plankDark', 'soil', 'soilDark', 'wallFar', 'roofFar', 'silo',
+  'pine', 'leaf', 'leaf2',
 ]);
 
 /** 从一个 mesh 的几何里挑出朝上的三角形（世界坐标），塞进待合并数组 */
@@ -812,9 +814,9 @@ function buildProp(d, o) {
       const variant = Math.abs(Math.round(o.x * 3 + o.z * 5)) % 3;
       d.add('trunk', G.cyl8, x, y0 + o.h / 2, z, null, [0.26, o.h, 0.26]);
       if (variant === 2) {
-        // 松树：两层锥体，比阔叶树高
-        d.add('leaf', G.cone6, x, y0 + o.h + 1.0, z, [0, 0.3, 0], [1.25, 2.4, 1.25]);
-        d.add('leaf2', G.cone6, x, y0 + o.h + 2.0, z, [0, 0.9, 0], [0.9, 1.8, 0.9]);
+        // 松树：两层锥体，比阔叶树高（用独立 pine 材质：冬天松针仍绿，阔叶树才转枯）
+        d.add('pine', G.cone6, x, y0 + o.h + 1.0, z, [0, 0.3, 0], [1.25, 2.4, 1.25]);
+        d.add('pine', G.cone6, x, y0 + o.h + 2.0, z, [0, 0.9, 0], [0.9, 1.8, 0.9]);
       } else {
         d.add('leaf', G.ico, x, y0 + o.h + 0.7, z, [0, 0.4, 0], [1.5, 1.4, 1.5]);
         d.add('leaf2', G.ico, x + 0.5, y0 + o.h + 1.4, z + 0.3, [0.3, 0, 0], [1.05, 1.0, 1.05]);
@@ -1198,10 +1200,10 @@ function ribbon(pts, half, yOff = 0.035) {
 // 季节的判定在 js/season.js（优先级：网址 ?season= > 后台设置 > 按访客本地月份自动）。
 // 这里只留「每个季节长什么样」的调色板。
 const SEASON_PALETTE = {
-  spring: { crop: 0x84bd64, corn: 0xa3c47e, grass: [0x93b86c, 0x8cb060, 0x9ec47a, 0x82a858] },
-  summer: { crop: 0x6c9f58, corn: 0x8ca268, grass: [0x6f9456, 0x7aa05e, 0x86a96a, 0x648a4c] },
+  spring: { crop: 0x84bd64, corn: 0xa3c47e, grass: [0x9cc472, 0x94b968, 0xa8ce84, 0x8cb161] },
+  summer: { crop: 0x6c9f58, corn: 0x8ca268, grass: [0x668f4d, 0x729a56, 0x7ea262, 0x5c8446] },
   autumn: { crop: 0x93a862, corn: 0xc4a660, grass: [0x829456, 0x8c9a60, 0x768a52, 0x95a068] },
-  winter: { crop: 0x8aa07a, corn: 0xa89a6a, grass: [0x8a9a76, 0x7d8f66, 0x93a07a, 0x6f8060] },
+  winter: { crop: 0x8aa07a, corn: 0xa89a6a, grass: [0xc9bfa0, 0xb9ad8a, 0xd6cbb0, 0xa89c7c] },
 };
 let SEASON = 'summer';
 
@@ -1209,8 +1211,8 @@ let SEASON = 'summer';
 const LIGHT = {
   day: {
     top: 0x4f9ed8, mid: 0x8fc4e8, bot: 0xe2eef2, fog: 0xdfeaf0, bg: 0xe2eef2,
-    sun: 0xfff0d8, sunI: 1.95, sunPos: [26, 15, 9],
-    hemiSky: 0xd8ebff, hemiGround: 0x8a9a5a, hemiI: 0.74,
+    sun: 0xfff0d8, sunI: 2.15, sunPos: [26, 11, 9],
+    hemiSky: 0xd8ebff, hemiGround: 0x8a9a5a, hemiI: 0.58,
     ground: 0xffffff, shadowInt: 0.72,
     glow: 0xfff3d0, glowSize: 55, glowOpacity: 0.5,
     cloud: 0xffffff, cloudOpacity: 0.92,
@@ -1218,7 +1220,7 @@ const LIGHT = {
   dusk: {
     top: 0x3d5a86, mid: 0xc07f78, bot: 0xffd2a0, fog: 0xe9c5a5, bg: 0xe6bd9b,
     sun: 0xffb877, sunI: 1.85, sunPos: [40, 9, 5],
-    hemiSky: 0xffd9bd, hemiGround: 0x6a5644, hemiI: 0.62,
+    hemiSky: 0xffd9bd, hemiGround: 0x6a5644, hemiI: 0.56,
     ground: 0xefe2d2, shadowInt: 0.95,
     glow: 0xff9d55, glowSize: 95, glowOpacity: 0.85,
     cloud: 0xffc8a4, cloudOpacity: 0.85,
@@ -1226,23 +1228,40 @@ const LIGHT = {
 };
 
 // 白天再叠一层"季节色调"：同一个 day 预设，四季的氛围靠太阳/半球光/雾/天空/光晕的色温区分。
-// 黄昏不参与（黄昏本身已经是一套很强的暖色）。
+// 黄昏也有自己的季节色调（见下面的 SEASON_DUSK_TINT）：冬天黄昏要冷粉紫，不是暖橙秋暮。
 const SEASON_TINT = {
   spring: {
-    sky: [0x55a4dc, 0x94c9e8, 0xe6f2f2], fog: 0xdfeef0,
-    sun: 0xfff0d0, sunI: 1.88, hemiSky: 0xdff0ff, hemiGround: 0x94aa60, glow: 0xfff8e6,
+    sky: [0x53a0da, 0x92c6e8, 0xe8f3f2], fog: 0xddeef0,
+    sun: 0xfff2d6, sunI: 2.05, hemiSky: 0xdff0ff, hemiGround: 0x9ab068, glow: 0xfff6dd,
   },
   summer: {
-    sky: [0x4593d4, 0x86c2e6, 0xe4f2f6], fog: 0xdceef4,
-    sun: 0xfff6d8, sunI: 2.0, hemiSky: 0xe4f3ff, hemiGround: 0x86a055, glow: 0xfffbe0,
+    sky: [0x3f90d6, 0x82c0e6, 0xe4f2f6], fog: 0xd8edf4,
+    sun: 0xfff7dc, sunI: 2.2, hemiSky: 0xe2f2ff, hemiGround: 0x86a055, glow: 0xfffbe0,
   },
   autumn: {
     sky: [0x5a9bd0, 0xa4c6d6, 0xe8e9dd], fog: 0xe2e6dc,
-    sun: 0xffd79a, sunI: 1.95, hemiSky: 0xffeed6, hemiGround: 0x9a8f58, glow: 0xffe0a8,
+    sun: 0xffd79a, sunI: 2.1, hemiSky: 0xffeed6, hemiGround: 0x9a8f58, glow: 0xffe0a8,
   },
   winter: {
-    sky: [0x6fa8d2, 0xaecbe0, 0xe6eef4], fog: 0xdfe9f0,
-    sun: 0xf4f8ff, sunI: 2.0, hemiSky: 0xe8f1ff, hemiGround: 0x9aa08c, glow: 0xf2f8ff,
+    sky: [0x5c9cd4, 0x9dc3df, 0xeaf2f7], fog: 0xdbe6f0,
+    sun: 0xeef4ff, sunI: 2.05, hemiSky: 0xe6f0ff, hemiGround: 0xa7b4c2, glow: 0xf0f6ff,
+  },
+};
+
+// 黄昏的季节变体：只在有值时覆盖 LIGHT.dusk；秋天保留原来的琥珀黄昏（不列）。
+const SEASON_DUSK_TINT = {
+  spring: {
+    sky: [0x45538a, 0xa87fa6, 0xf7c6b6], fog: 0xe2c5bf,
+    sun: 0xffb98c, sunI: 1.85, hemiSky: 0xf0d2d4, hemiGround: 0x6d5858, glow: 0xffa773, cloud: 0xffd0bd,
+  },
+  summer: {
+    sky: [0x2f3f7a, 0x99557f, 0xffb27a], fog: 0xdfb29c,
+    sun: 0xffa268, sunI: 1.9, hemiSky: 0xf3bda9, hemiGround: 0x68504a, glow: 0xff9552, cloud: 0xffc19b,
+  },
+  winter: {
+    sky: [0x364a76, 0x988493, 0xebb9b0], fog: 0xd6bbbd,
+    sun: 0xffc79c, sunI: 1.72, hemiSky: 0xd2cde0, hemiGround: 0x63606f, glow: 0xffb07a, cloud: 0xf5c9b8,
+    ground: 0xf0eaee,
   },
 };
 
@@ -1275,15 +1294,33 @@ function buildSky(scene) {
   }));
   sky.frustumCulled = false;
   sky.renderOrder = -2;
-  sky.userData.paint = (topHex, botHex, midHex) => {
+  sky.userData.paint = (topHex, botHex, midHex, sunDir) => {
     const top = new THREE.Color(topHex), bot = new THREE.Color(botHex);
     const mid = midHex ? new THREE.Color(midHex) : null;
     const c = new THREE.Color();
+    const d3 = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) {
-      const t = Math.max(0, Math.min(1, pos.getY(i) / R * 0.9 + 0.16));
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const t = Math.max(0, Math.min(1, y / R * 0.9 + 0.16));
       if (mid && t < 0.42) c.copy(bot).lerp(mid, t / 0.42);
       else if (mid) c.copy(mid).lerp(top, (t - 0.42) / 0.58);
       else c.copy(bot).lerp(top, t);
+      // 有太阳方向时给天穹加一点方向性色偏：朝阳侧地平线暖、背面冷（太阳在哪读得出来）
+      if (sunDir) {
+        d3.set(x, y, z).normalize();
+        const d = d3.dot(sunDir);
+        if (d > 0) {
+          const k = Math.min(1, d * d) * 0.10;
+          c.r = Math.min(1, c.r + k);
+          c.g = Math.min(1, c.g + k * 0.55);
+          c.b = Math.min(1, c.b + k * 0.18);
+        } else {
+          const k = Math.min(1, d * d) * 0.035;
+          c.r = Math.min(1, c.r + k * 0.3);
+          c.g = Math.min(1, c.g + k * 0.55);
+          c.b = Math.min(1, c.b + k);
+        }
+      }
       colors[i * 3] = c.r; colors[i * 3 + 1] = c.g; colors[i * 3 + 2] = c.b;
     }
     geo.attributes.color.needsUpdate = true;
@@ -1300,6 +1337,34 @@ function buildSky(scene) {
   scene.add(glow);
   sky.userData.glow = glow;
   return sky;
+}
+
+// 云的自发光顶点渐变：顶亮底暗、朝上面略亮 —— 用 MeshBasic + 顶点色替代受光 Lambert，
+// 既保留低模棱角，又不会被太阳照出一圈灰岩面（见 MAT.cloud）。
+function bakeCloudShade(mesh) {
+  const geo = mesh.geometry;
+  const pos = geo?.attributes?.position;
+  if (!pos) return;
+  const nor = geo.attributes.normal;
+  let minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  const span = Math.max(1e-4, maxY - minY);
+  const top = new THREE.Color(0xfffdf7), bot = new THREE.Color(0xd0dcec);
+  const col = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.max(0, Math.min(1, (pos.getY(i) - minY) / span));
+    const s = t * t * (3 - 2 * t);
+    c.copy(bot).lerp(top, s);
+    const ny = nor ? Math.max(-1, Math.min(1, nor.getY(i))) : 0;
+    c.multiplyScalar(1 + ny * 0.06);
+    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
 }
 
 // 云：低模二十面体簇（用户明确要求保留这一版 —— 比 billboard 贴片更有"低模农场"的味道）。
@@ -1319,13 +1384,14 @@ function buildClouds(scene, rand) {
     }
     puff(d, (rand() - 0.5) * 1.8, 1.3 + rand() * 0.8, (rand() - 0.5) * 1.2, 1.5 + rand() * 1.3, 0.55);
     const [mesh] = d.build(scene, { cast: false, receive: false });
-    mesh.scale.setScalar(1.5);
-    const ang = rand() * Math.PI * 2, dist = 62 + rand() * 34;
-    mesh.position.set(Math.cos(ang) * dist, 13 + rand() * 9, Math.sin(ang) * dist);
+    bakeCloudShade(mesh);
+    mesh.scale.setScalar(1.15);
+    const ang = rand() * Math.PI * 2, dist = 76 + rand() * 32;
+    mesh.position.set(Math.cos(ang) * dist, 17 + rand() * 9, Math.sin(ang) * dist);
     clouds.push(mesh);
   }
   // 默认视角（朝 -z）前方补两朵：随机环上不一定有云落进初始视野，一抬头就能看到才像"天上有云"
-  for (const [ang, dist, y, sc] of [[3.62, 74, 16, 1.35], [4.35, 88, 19, 1.15]]) {
+  for (const [ang, dist, y, sc] of [[3.62, 84, 20, 1.0], [4.35, 98, 23, 0.9]]) {
     const d = new Deco();
     puff(d, (rand() - 0.5) * 2.0, -0.5, (rand() - 0.5) * 1.4, 4.0 + rand() * 2.2, 0.44);
     for (let j = 0; j < 4; j++) {
@@ -1334,7 +1400,8 @@ function buildClouds(scene, rand) {
     }
     puff(d, (rand() - 0.5) * 1.6, 1.2, 0, 1.5 + rand() * 1.2, 0.5);
     const [mesh] = d.build(scene, { cast: false, receive: false });
-    mesh.scale.setScalar(1.5 * sc);
+    bakeCloudShade(mesh);
+    mesh.scale.setScalar(1.15 * sc);
     mesh.position.set(Math.cos(ang) * dist, y, Math.sin(ang) * dist);
     clouds.push(mesh);
   }
@@ -1662,17 +1729,35 @@ function buildSpringBloom(scene, rand) {
     [24.2, -10.5, 0.9], [24.2, -14.2, 0.75], [-24.2, 13.5, 0.85], [-24.2, 17.2, 0.7],
     [13.5, 24.2, 0.8], [9.8, 24.2, 0.7], [-13.5, -24.2, 0.85], [18.2, -24.2, 0.75],
     [-20.5, 8.5, 0.8], [20.5, 10.5, 0.75],
-    [-9.5, -10.5, 0.85], [8.5, -9.5, 0.8], [12.5, -4.5, 0.7], [-13.5, -9.5, 0.75],
+    [12.5, -4.5, 0.85], [-13.5, -9.5, 0.9],
+  ];
+  // 主视角附近四棵粉色花树（有树干、树冠抬到 2m 左右，远看才是树而不是粉石头）
+  const trees = [
+    [-9.5, -10.5, 1.0], [8.5, -9.5, 0.95], [5.4, -7.6, 0.95], [-7.2, -6.2, 0.9],
   ];
   const d = new Deco();
+  for (const [x, z, sz] of trees) {
+    const y = groundHeight(x, z);
+    const th = 1.55 * sz;
+    d.add('trunk', G.cyl8, x, y + th / 2, z, null, [0.16, th, 0.16]);
+    d.add('blossom', G.ico, x, y + th + 0.55 * sz, z, [0.2, x, 0.15], [1.05 * sz, 0.82 * sz, 1.05 * sz]);
+    d.add('blossom', G.ico, x + 0.55 * sz, y + th + 0.2 * sz, z + 0.25 * sz, [0.5, z, 0.3], [0.72 * sz, 0.58 * sz, 0.72 * sz]);
+    d.add('blossom', G.ico, x - 0.48 * sz, y + th + 0.3 * sz, z - 0.22 * sz, [0.3, x, 0.6], [0.66 * sz, 0.55 * sz, 0.66 * sz]);
+    for (let i = 0; i < 6; i++) {
+      const a = rand() * Math.PI * 2, r = rand() * 0.75 * sz;
+      d.add('blossom', G.ico, x + Math.cos(a) * r, y + th + 0.55 * sz + (rand() - 0.5) * 0.85 * sz, z + Math.sin(a) * r,
+        [0, rand() * 3, 0], [0.17 + rand() * 0.12, 0.13, 0.17 + rand() * 0.12]);
+    }
+  }
   for (const [x, z, sz] of spots) {
     const y = groundHeight(x, z);
-    d.add('leaf', G.ico, x, y + sz * 0.55, z, [0, x, 0], [sz, sz * 0.7, sz]);
-    d.add('leaf2', G.ico, x + sz * 0.45, y + sz * 0.4, z + sz * 0.3, [0, z, 0], [sz * 0.7, sz * 0.55, sz * 0.7]);
-    for (let i = 0; i < 5; i++) {
+    // 花团本身是粉的（以前主体还是绿叶、只有几个粉球，远看分不出春天）
+    d.add('blossom', G.ico, x, y + sz * 0.55, z, [0, x, 0], [sz, sz * 0.7, sz]);
+    d.add('leaf2', G.ico, x + sz * 0.4, y + sz * 0.34, z + sz * 0.28, [0, z, 0], [sz * 0.66, sz * 0.5, sz * 0.66]);
+    for (let i = 0; i < 7; i++) {
       const a = rand() * Math.PI * 2, r = rand() * sz * 0.75;
       d.add('blossom', G.ico, x + Math.cos(a) * r, y + sz * 0.78 + rand() * sz * 0.35, z + Math.sin(a) * r,
-        [0, rand() * 3, 0], [0.15 + rand() * 0.1, 0.12, 0.15 + rand() * 0.1]);
+        [0, rand() * 3, 0], [0.17 + rand() * 0.13, 0.13, 0.17 + rand() * 0.13]);
     }
   }
   return d.build(scene, { cast: false, receive: true });
@@ -1783,11 +1868,16 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
   ]);
   // 冬天没有花：只留少量干枯的草穗（枯黄色、数量大减）；春天花最多
   const winter = SEASON === 'winter';
-  const M = winter ? 60 : (SEASON === 'spring' ? 300 : 240);
+  const M = winter ? 60 : (SEASON === 'spring' ? 420 : 240);
   const flowers = new THREE.InstancedMesh(flower, windify(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.12), M);
+  // 每季只留 3~4 种花色：以前 6 色散撒，远看像一把彩色图钉
   const cols = winter
     ? [0xc9b98a, 0xa8946a, 0xd8cba0]
-    : [0xf7d94e, 0xf28cb1, 0xb98ce8, 0xfff6e0, 0xf2a24a, 0x7fc7e8];
+    : SEASON === 'spring'
+      ? [0xffd7e2, 0xfff6f0, 0xffe07a, 0xf7b2c8]
+      : SEASON === 'summer'
+        ? [0xf7d94e, 0xfff2d0, 0xf2a24a, 0xf28cb1]
+        : [0xf2a24a, 0xf7d94e, 0xd9b36a, 0xfff6e0];
   const fclusters = [
     { x: 4.6, z: -6.4, r: 1.6 }, { x: -5.4, z: -4.4, r: 1.4 }, { x: 7.8, z: -3.2, r: 1.3 },
     { x: -7.6, z: -8.8, r: 1.5 }, { x: 2.6, z: -11.4, r: 1.4 }, { x: 10.6, z: -8.6, r: 1.6 },
@@ -1925,8 +2015,8 @@ export function buildScene(renderer, opts = {}) {
   const calm = !!opts.calm;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfe0f2);
-  // 雾拉近一点：远处道具与围栏外远景有空气感，不再像贴在同一块板上
-  scene.fog = new THREE.Fog(0xcfe7f5, 36, 150);
+  // 雾：near 拉远一点（近景保持通透），far 收一点但配合更深的雾色，远景层次不被洗白
+  scene.fog = new THREE.Fog(0xcfe7f5, 46, 142);
 
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 220);
 
@@ -1941,16 +2031,25 @@ export function buildScene(renderer, opts = {}) {
   MAT.crop.color.setHex(sp.crop);
   MAT.corn.color.setHex(sp.corn);
   if (SEASON === 'winter') {
-    MAT.leaf.color.setHex(0x5d6f4c);
-    MAT.leaf2.color.setHex(0x6d7d5c);
-    MAT.hill.color.setHex(0x7d8a6e);
+    // 冬天：阔叶树/灌木/芦苇转枯色（松树用单独的 pine 材质，仍绿）；再罩雪帽
+    MAT.leaf.color.setHex(0x7a6a56);
+    MAT.leaf2.color.setHex(0x8a7a64);
+    MAT.hill.color.setHex(0xaab6bd);
     // 池塘结冰：水面换成冰蓝、岸沿用近白的冰棱色
     MAT.water.color.setHex(0x9fc6da);
     MAT.waterDeep.color.setHex(0x86b3cf);
     MAT.waterLight.color.setHex(0xdceef6);
+  } else if (SEASON === 'spring') {
+    MAT.leaf.color.setHex(0x6d9350);
+    MAT.leaf2.color.setHex(0x80a75e);
+    MAT.hill.color.setHex(0x8fae6c);
+  } else if (SEASON === 'summer') {
+    MAT.leaf.color.setHex(0x587a46);
+    MAT.leaf2.color.setHex(0x688a52);
+    MAT.hill.color.setHex(0x7c9860);
   } else if (SEASON === 'autumn') {
-    MAT.leaf.color.setHex(0x6a854a);
-    MAT.leaf2.color.setHex(0x7f9a5c);
+    MAT.leaf.color.setHex(0x9a8a40);
+    MAT.leaf2.color.setHex(0xb09a4c);
     MAT.hill.color.setHex(0x8a9a68);
   }
 
@@ -2624,39 +2723,91 @@ export function buildScene(renderer, opts = {}) {
     }
   }
 
-  // 光照预设切换（main.js 用 ?light=dusk 或按 L 调）
-  const setLighting = (mode) => {
+  // 光照预设切换（main.js 用 ?light=dusk 或按 L 调）。
+  // 两档之间做 1.2s 插值（首帧与 calm 直接到位）：按 L 不再「啪」地瞬切。
+  const LIGHT_TWEEN = 1.2;
+  const lightState = (mode) => {
     const p = LIGHT[mode] || LIGHT.day;
-    const tint = mode === 'day' ? SEASON_TINT[SEASON] : null;
-    const top = tint ? tint.sky[0] : p.top;
-    const mid = tint ? tint.sky[1] : p.mid;
-    const bot = tint ? tint.sky[2] : p.bot;
-    sky.userData.paint(top, bot, mid);
-    scene.fog.color.setHex(tint ? tint.fog : p.fog);
-    scene.background.setHex(bot);
-    sun.color.setHex(tint ? tint.sun : p.sun);
-    sun.intensity = tint ? tint.sunI : p.sunI;
-    sun.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
-    hemi.color.setHex(tint ? tint.hemiSky : p.hemiSky);
-    hemi.groundColor.setHex(tint ? tint.hemiGround : p.hemiGround);
-    hemi.intensity = p.hemiI;
-    ground.material.color.setHex(p.ground);
-    if ('intensity' in sun.shadow) sun.shadow.intensity = p.shadowInt;
+    const tint = mode === 'day' ? SEASON_TINT[SEASON] : (SEASON_DUSK_TINT[SEASON] || null);
+    const skyHex = tint ? tint.sky : [p.top, p.mid, p.bot];
+    return {
+      top: new THREE.Color(skyHex[0]), mid: new THREE.Color(skyHex[1]), bot: new THREE.Color(skyHex[2]),
+      fog: new THREE.Color(tint ? tint.fog : p.fog).multiplyScalar(0.93),
+      sun: new THREE.Color(tint ? tint.sun : p.sun), sunI: tint ? tint.sunI : p.sunI,
+      sunPos: new THREE.Vector3(p.sunPos[0], p.sunPos[1], p.sunPos[2]),
+      hemiSky: new THREE.Color(tint ? tint.hemiSky : p.hemiSky),
+      hemiGround: new THREE.Color(tint ? tint.hemiGround : p.hemiGround), hemiI: p.hemiI,
+      ground: new THREE.Color(tint && tint.ground != null ? tint.ground : p.ground),
+      shadowI: p.shadowInt,
+      glow: new THREE.Color(tint ? tint.glow : p.glow), glowOpacity: p.glowOpacity, glowSize: p.glowSize,
+      cloud: new THREE.Color(mode === 'day' ? (tint ? 0xffffff : p.cloud) : (tint && tint.cloud != null ? tint.cloud : p.cloud)),
+      fireflies: mode === 'dusk' && SEASON === 'summer',
+    };
+  };
+  const copyLight = (dst, src) => {
+    dst.top.copy(src.top); dst.mid.copy(src.mid); dst.bot.copy(src.bot);
+    dst.fog.copy(src.fog); dst.sun.copy(src.sun); dst.sunI = src.sunI; dst.sunPos.copy(src.sunPos);
+    dst.hemiSky.copy(src.hemiSky); dst.hemiGround.copy(src.hemiGround); dst.hemiI = src.hemiI;
+    dst.ground.copy(src.ground); dst.shadowI = src.shadowI;
+    dst.glow.copy(src.glow); dst.glowOpacity = src.glowOpacity; dst.glowSize = src.glowSize;
+    dst.cloud.copy(src.cloud); dst.fireflies = src.fireflies;
+  };
+  const mixLight = (out, a, b, k) => {
+    out.top.copy(a.top).lerp(b.top, k); out.mid.copy(a.mid).lerp(b.mid, k); out.bot.copy(a.bot).lerp(b.bot, k);
+    out.fog.copy(a.fog).lerp(b.fog, k); out.sun.copy(a.sun).lerp(b.sun, k);
+    out.sunI = a.sunI + (b.sunI - a.sunI) * k;
+    out.sunPos.copy(a.sunPos).lerp(b.sunPos, k);
+    out.hemiSky.copy(a.hemiSky).lerp(b.hemiSky, k); out.hemiGround.copy(a.hemiGround).lerp(b.hemiGround, k);
+    out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * k;
+    out.ground.copy(a.ground).lerp(b.ground, k);
+    out.shadowI = a.shadowI + (b.shadowI - a.shadowI) * k;
+    out.glow.copy(a.glow).lerp(b.glow, k);
+    out.glowOpacity = a.glowOpacity + (b.glowOpacity - a.glowOpacity) * k;
+    out.glowSize = a.glowSize + (b.glowSize - a.glowSize) * k;
+    out.cloud.copy(a.cloud).lerp(b.cloud, k);
+    out.fireflies = b.fireflies;
+  };
+  const _sd = new THREE.Vector3();
+  const applyLight = (s) => {
+    sky.userData.paint(s.top.getHex(), s.bot.getHex(), s.mid.getHex(), _sd.copy(s.sunPos).normalize());
+    scene.fog.color.copy(s.fog);
+    scene.background.copy(s.bot);
+    sun.color.copy(s.sun);
+    sun.intensity = s.sunI;
+    sun.position.copy(s.sunPos);
+    hemi.color.copy(s.hemiSky);
+    hemi.groundColor.copy(s.hemiGround);
+    hemi.intensity = s.hemiI;
+    ground.material.color.copy(s.ground);
+    if ('intensity' in sun.shadow) sun.shadow.intensity = s.shadowI;
     // 太阳光晕：跟着太阳方向摆到天穹上，黄昏更大更暖
     const glow = sky.userData.glow;
     if (glow) {
-      glow.position.copy(sun.position).normalize().multiplyScalar(150);
-      glow.material.color.setHex(tint ? tint.glow : p.glow);
-      glow.material.opacity = p.glowOpacity;
-      glow.scale.setScalar(p.glowSize);
+      glow.position.copy(s.sunPos).normalize().multiplyScalar(150);
+      glow.material.color.copy(s.glow);
+      glow.material.opacity = s.glowOpacity;
+      glow.scale.setScalar(s.glowSize);
     }
-    // 云染色：低模云共用 MAT.cloud，直接改共享材质（黄昏偏暖、白天保持白）
-    MAT.cloud.color.setHex(tint ? 0xffffff : p.cloud);
-    if (fireflies) fireflies.pts.visible = mode === 'dusk' && SEASON === 'summer';
-    // 冬天地面提亮一档：冷光叠在灰绿上会发脏
-    if (mode === 'day' && SEASON === 'winter') ground.material.color.setHex(0xb4b9a6);
+    // 云染色：低模云共用 MAT.cloud（顶点色渐变 × color），黄昏偏暖、白天保持白
+    MAT.cloud.color.copy(s.cloud);
+    if (fireflies) fireflies.pts.visible = s.fireflies;
   };
-  setLighting('day');
+  const litFrom = lightState('day');
+  const litTo = lightState('day');
+  const litCur = lightState('day');
+  let litT = 1;
+  const setLighting = (mode, instant = false) => {
+    copyLight(litFrom, litCur);
+    copyLight(litTo, lightState(mode === 'dusk' ? 'dusk' : 'day'));
+    if (instant || calm) {
+      copyLight(litCur, litTo);
+      litT = 1;
+      applyLight(litCur);
+    } else {
+      litT = 0;
+    }
+  };
+  setLighting('day', true);
 
   // 蝴蝶：菜园/花丛上方几只小方块，慢慢飘 + 扇翅膀
   const butterflies = [];
@@ -2734,6 +2885,13 @@ export function buildScene(renderer, opts = {}) {
 
   let tt = 0;
   const update = (dt) => {
+    // 光照在 day/dusk 之间插值（setLighting 开了过渡时才走）
+    if (litT < 1) {
+      litT = Math.min(1, litT + dt / LIGHT_TWEEN);
+      const k = litT * litT * (3 - 2 * litT);
+      mixLight(litCur, litFrom, litTo, k);
+      applyLight(litCur);
+    }
     // 减弱动态效果：鸭子/蝴蝶/鸟/云/风车水车全部停住（玩家、鸡、相机的动作不归这里，
     // 照旧）。风车停转时叶片停在初始角度，不会出现半截旋转。
     if (calm) return;
