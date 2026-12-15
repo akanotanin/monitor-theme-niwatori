@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.6.1';
-import { createWeather } from './weather.js?v=1.6.1';
+import { resolveSeason } from './season.js?v=1.7.0';
+import { createWeather } from './weather.js?v=1.7.0';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -100,11 +100,11 @@ function mulberry32(seed) {
 //      （用户截图里最明显的就是拼接线）；
 //   2) 别太花：第一版 700 个硬边椭圆、alpha 0.3，俯视像迷彩 —— 改成柔边贴片 + 低透明度，
 //      数量降下来，整体读成"草地有深浅"，而不是"地上画了一堆圈"。
-const GROUND_BASE = { spring: '#9ac06c', summer: '#7aa152', autumn: '#9b9f62', winter: '#e2e9f0' };
+const GROUND_BASE = { spring: '#9ac06c', summer: '#7aa152', autumn: '#8fa862', winter: '#e2e9f0' };
 const GROUND_PATCH = {
-  spring: ['#88ae5c', '#b2ce80'],
+  spring: ['#88ae5c', '#b7d086'],
   summer: ['#527a40', '#7ba45f'],
-  autumn: ['#86814a', '#b3a86e'],
+  autumn: ['#7f9b57', '#a9be78'],
   winter: ['#c9d5e2', '#f8fbff'],
 };
 // 各向异性过滤档位：buildScene 里按 GPU 能力设一次。默认 1 时，地面/土路这类掠射角上的
@@ -134,7 +134,7 @@ function softBlob(color) {
 const GROUND_BLADE = {
   spring: ['rgba(104,148,66,0.5)', 'rgba(140,180,88,0.45)', 'rgba(86,124,54,0.45)', 'rgba(164,200,110,0.35)'],
   summer: ['rgba(86,124,58,0.5)', 'rgba(112,152,74,0.45)', 'rgba(70,104,48,0.45)', 'rgba(138,176,92,0.35)'],
-  autumn: ['rgba(134,130,68,0.45)', 'rgba(164,152,84,0.4)', 'rgba(112,110,58,0.45)', 'rgba(184,172,104,0.35)'],
+  autumn: ['rgba(118,146,74,0.45)', 'rgba(154,176,96,0.4)', 'rgba(96,124,60,0.42)', 'rgba(184,196,116,0.32)'],
   winter: ['rgba(172,189,210,0.42)', 'rgba(255,255,255,0.4)', 'rgba(146,165,190,0.38)', 'rgba(208,222,238,0.35)'],
 };
 
@@ -148,12 +148,12 @@ function groundTexture(season) {
   const rand = mulberry32(7);
   const blobs = (GROUND_PATCH[season] || GROUND_PATCH.summer).map(softBlob);
 
-  // 大块色斑：数量与透明度都压低，只负责"这块地和那块地深浅不同"
-  for (let i = 0; i < 150; i++) {
+  // 大块色斑：数量与透明度再压一点，只负责"这块地和那块地深浅不同"，别把草地弄得脏兮兮
+  for (let i = 0; i < 120; i++) {
     const b = blobs[i % 2];
     const w = 90 + rand() * 260, h = w * (0.55 + rand() * 0.6);
     const x = rand() * S, y = rand() * S;
-    g.globalAlpha = 0.07 + rand() * 0.08;
+    g.globalAlpha = 0.05 + rand() * 0.07;
     for (const dx of [-S, 0, S]) {
       for (const dy of [-S, 0, S]) {
         const px = x + dx, py = y + dy;
@@ -179,7 +179,7 @@ function groundTexture(season) {
     const ys = y < 14 ? [y, y + S] : y > S - 14 ? [y, y - S] : [y];
     for (const px of xs) for (const py of ys) fn(px, py);
   };
-  for (let i = 0; i < 9000; i++) {
+  for (let i = 0; i < 10500; i++) {
     const x = rand() * S, y = rand() * S;
     const len = 3 + rand() * 7.5;
     const ang = -Math.PI / 2 + (rand() - 0.5) * 1.1;
@@ -188,9 +188,9 @@ function groundTexture(season) {
     wrapDraw(x, y, (px, py) => stroke(px, py, len, ang, color, w));
   }
   // 小点 / 土粒：把草叶之间的缝打散
-  for (let i = 0; i < 2200; i++) {
+  for (let i = 0; i < 1500; i++) {
     const x = rand() * S, y = rand() * S, r = 0.6 + rand() * 2;
-    const col = rand() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(26,36,16,0.06)';
+    const col = rand() < 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(26,36,16,0.05)';
     wrapDraw(x, y, (px, py) => { g.fillStyle = col; g.beginPath(); g.arc(px, py, r, 0, 6.29); g.fill(); });
   }
   if (season === 'winter') {   // 霜点：让灰绿底有一点雪的反光，别整片发死
@@ -340,9 +340,9 @@ const MAT = {
   coopDoor: new THREE.MeshLambertMaterial({ color: 0x3a2a20 }),
   coopTrim: new THREE.MeshLambertMaterial({ color: 0xf0e6d0 }),
   trough: new THREE.MeshLambertMaterial({ color: 0x8a7a5a }),
-  water: new THREE.MeshLambertMaterial({ color: 0x5aa7d6 }),
-  waterDeep: new THREE.MeshLambertMaterial({ color: 0x2d6f97 }),
-  waterLight: new THREE.MeshLambertMaterial({ color: 0x93d6ef }),
+  water: new THREE.MeshStandardMaterial({ color: 0x5aa7d6, roughness: 0.2, metalness: 0, envMapIntensity: 0.95 }),
+  waterDeep: new THREE.MeshStandardMaterial({ color: 0x2d6f97, roughness: 0.28, metalness: 0, envMapIntensity: 0.8 }),
+  waterLight: new THREE.MeshStandardMaterial({ color: 0x93d6ef, roughness: 0.14, metalness: 0, envMapIntensity: 1.1 }),
   hay: new THREE.MeshLambertMaterial({ color: 0xd8b95a }),
   hayDark: new THREE.MeshLambertMaterial({ color: 0xb08f3c }),
   trunk: new THREE.MeshLambertMaterial({ color: 0x7a5230 }),
@@ -362,9 +362,9 @@ const MAT = {
   corn: new THREE.MeshLambertMaterial({ color: 0x86a84a, flatShading: true }),
   cloth: new THREE.MeshLambertMaterial({ color: 0xc0503f }),
   cloth2: new THREE.MeshLambertMaterial({ color: 0x4a6fa8 }),
-  metal: new THREE.MeshLambertMaterial({ color: 0x8a8f96 }),
+  metal: new THREE.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.34, metalness: 0.55, envMapIntensity: 0.85 }),
   white: new THREE.MeshLambertMaterial({ color: 0xf2efe6 }),
-  glass: new THREE.MeshLambertMaterial({ color: 0x2f4a5a }),
+  glass: new THREE.MeshStandardMaterial({ color: 0x2f4a5a, roughness: 0.12, metalness: 0.1, envMapIntensity: 1.0 }),
   petal: new THREE.MeshLambertMaterial({ color: 0xf2c33a }),
   blossom: new THREE.MeshLambertMaterial({ color: 0xf4a9c0 }),
   petalCore: new THREE.MeshLambertMaterial({ color: 0x5a3a1e }),
@@ -1209,22 +1209,27 @@ const SEASON_PALETTE = {
 let SEASON = 'summer';
 
 // 光照预设：白天 / 黄昏。切换时同时改太阳、半球光、雾、天穹渐变、地面染色、太阳光晕与云的染色。
+// 黄昏太阳挪到默认镜头前方偏左（西北向）低空：日落可见、逆光长影 + 暖冷对比，比从背后打平光有气氛。
 const LIGHT = {
   day: {
-    top: 0x4f9ed8, mid: 0x8fc4e8, bot: 0xe2eef2, fog: 0xdfeaf0, bg: 0xe2eef2,
-    sun: 0xfff0d8, sunI: 2.15, sunPos: [26, 11, 9],
-    hemiSky: 0xd8ebff, hemiGround: 0x8a9a5a, hemiI: 0.58,
+    top: 0x3f86c8, mid: 0x8dbddb, bot: 0xf1e5ce, fog: 0xe6e4d6,
+    sun: 0xfff0d6, sunI: 2.35, sunPos: [26, 12, 12],
+    hemiSky: 0xcbe4ff, hemiGround: 0x7a8e52, hemiI: 0.46,
+    fill: 0xa8c8ff, fillI: 0.34, fillPos: [-18, 14, -16],
     ground: 0xffffff, shadowInt: 0.72,
-    glow: 0xfff3d0, glowSize: 55, glowOpacity: 0.5,
-    cloud: 0xffffff, cloudOpacity: 0.92,
+    glow: 0xfff2cc, glowSize: 55, glowOpacity: 0.55,
+    lampI: 0.8, lampGlow: 0,
+    cloud: 0xffffff,
   },
   dusk: {
-    top: 0x3d5a86, mid: 0xc07f78, bot: 0xffd2a0, fog: 0xe9c5a5, bg: 0xe6bd9b,
-    sun: 0xffb877, sunI: 1.85, sunPos: [40, 9, 5],
-    hemiSky: 0xffd9bd, hemiGround: 0x6a5644, hemiI: 0.56,
-    ground: 0xefe2d2, shadowInt: 0.95,
-    glow: 0xff9d55, glowSize: 95, glowOpacity: 0.85,
-    cloud: 0xffc8a4, cloudOpacity: 0.85,
+    top: 0x27375f, mid: 0xb26a76, bot: 0xffc98f, fog: 0xe2b399,
+    sun: 0xffa55e, sunI: 2.05, sunPos: [-30, 7, -26],
+    hemiSky: 0xffc6a4, hemiGround: 0x62524a, hemiI: 0.56,
+    fill: 0x8fa3d4, fillI: 0.26, fillPos: [24, 12, 18],
+    ground: 0xf0dfcc, shadowInt: 0.8,
+    glow: 0xff9b4f, glowSize: 105, glowOpacity: 0.9,
+    lampI: 2.4, lampGlow: 0.86,
+    cloud: 0xffc8a4,
   },
 };
 
@@ -1232,36 +1237,36 @@ const LIGHT = {
 // 黄昏也有自己的季节色调（见下面的 SEASON_DUSK_TINT）：冬天黄昏要冷粉紫，不是暖橙秋暮。
 const SEASON_TINT = {
   spring: {
-    sky: [0x53a0da, 0x92c6e8, 0xe8f3f2], fog: 0xddeef0,
-    sun: 0xfff2d6, sunI: 2.05, hemiSky: 0xdff0ff, hemiGround: 0x9ab068, glow: 0xfff6dd,
+    sky: [0x3f8acb, 0x8fc1df, 0xf0ead8], fog: 0xe2ebe6,
+    sun: 0xfff2d6, sunI: 2.25, hemiSky: 0xd6ebff, hemiGround: 0x8ea65e, glow: 0xfff4d8,
   },
   summer: {
-    sky: [0x3f90d6, 0x82c0e6, 0xe4f2f6], fog: 0xd8edf4,
-    sun: 0xfff7dc, sunI: 2.2, hemiSky: 0xe2f2ff, hemiGround: 0x86a055, glow: 0xfffbe0,
+    sky: [0x327fd0, 0x7fb8df, 0xeee7d2], fog: 0xdceaf2,
+    sun: 0xfff7dc, sunI: 2.35, hemiSky: 0xd8efff, hemiGround: 0x7c9a52, glow: 0xfff7e0,
   },
   autumn: {
-    sky: [0x5a9bd0, 0xa4c6d6, 0xe8e9dd], fog: 0xe2e6dc,
-    sun: 0xffd79a, sunI: 2.1, hemiSky: 0xffeed6, hemiGround: 0x9a8f58, glow: 0xffe0a8,
+    sky: [0x3d82c4, 0x90b9d1, 0xf2e0c2], fog: 0xe5e4d8,
+    sun: 0xffd79a, sunI: 2.25, hemiSky: 0xf4ecd4, hemiGround: 0x91874f, glow: 0xffdf9f,
   },
   winter: {
-    sky: [0x5c9cd4, 0x9dc3df, 0xeaf2f7], fog: 0xdbe6f0,
-    sun: 0xeef4ff, sunI: 2.05, hemiSky: 0xe6f0ff, hemiGround: 0xa7b4c2, glow: 0xf0f6ff,
+    sky: [0x4a8cc8, 0x96bcd8, 0xecf0f2], fog: 0xdfe8ee,
+    sun: 0xeef4ff, sunI: 2.2, hemiSky: 0xdfeeff, hemiGround: 0x9fabb8, glow: 0xf0f6ff,
   },
 };
 
 // 黄昏的季节变体：只在有值时覆盖 LIGHT.dusk；秋天保留原来的琥珀黄昏（不列）。
 const SEASON_DUSK_TINT = {
   spring: {
-    sky: [0x45538a, 0xa87fa6, 0xf7c6b6], fog: 0xe2c5bf,
-    sun: 0xffb98c, sunI: 1.85, hemiSky: 0xf0d2d4, hemiGround: 0x6d5858, glow: 0xffa773,
+    sky: [0x38467a, 0x9e779f, 0xf5c2b0], fog: 0xe0c0b9,
+    sun: 0xffb98c, sunI: 2.1, hemiSky: 0xf0cfd0, hemiGround: 0x654f50, glow: 0xffa773,
   },
   summer: {
-    sky: [0x2f3f7a, 0x99557f, 0xffb27a], fog: 0xdfb29c,
-    sun: 0xffa268, sunI: 1.9, hemiSky: 0xf3bda9, hemiGround: 0x68504a, glow: 0xff9552,
+    sky: [0x263a72, 0x8e4f7b, 0xffb37a], fog: 0xddb09a,
+    sun: 0xffa268, sunI: 2.15, hemiSky: 0xefb9a5, hemiGround: 0x624a44, glow: 0xff9552,
   },
   winter: {
-    sky: [0x364a76, 0x988493, 0xebb9b0], fog: 0xd6bbbd,
-    sun: 0xffc79c, sunI: 1.72, hemiSky: 0xd2cde0, hemiGround: 0x63606f, glow: 0xffb07a,
+    sky: [0x2c4070, 0x93808f, 0xedbab0], fog: 0xd5b9ba,
+    sun: 0xffc79c, sunI: 1.95, hemiSky: 0xd0c9dc, hemiGround: 0x5e5a68, glow: 0xffb07a,
     ground: 0xf0eaee,
   },
 };
@@ -1302,21 +1307,22 @@ function buildSky(scene) {
     const d3 = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      const t = Math.max(0, Math.min(1, y / R * 0.9 + 0.16));
-      if (mid && t < 0.42) c.copy(bot).lerp(mid, t / 0.42);
-      else if (mid) c.copy(mid).lerp(top, (t - 0.42) / 0.58);
+      // 地平线附近留出更干净的一段 bot→mid 过渡，中间色不要过早混进来（否则整片天发灰发平）
+      const t = Math.max(0, Math.min(1, (y / R + 0.02) / 0.92));
+      if (mid && t < 0.2) c.copy(bot).lerp(mid, t / 0.2);
+      else if (mid) c.copy(mid).lerp(top, Math.pow((t - 0.2) / 0.8, 0.85));
       else c.copy(bot).lerp(top, t);
       // 有太阳方向时给天穹加一点方向性色偏：朝阳侧地平线暖、背面冷（太阳在哪读得出来）
       if (sunDir) {
         d3.set(x, y, z).normalize();
         const d = d3.dot(sunDir);
         if (d > 0) {
-          const k = Math.min(1, d * d) * 0.10;
+          const k = Math.pow(d, 3) * 0.16;
           c.r = Math.min(1, c.r + k);
           c.g = Math.min(1, c.g + k * 0.55);
-          c.b = Math.min(1, c.b + k * 0.18);
+          c.b = Math.min(1, c.b + k * 0.2);
         } else {
-          const k = Math.min(1, d * d) * 0.035;
+          const k = Math.min(1, d * d) * 0.04;
           c.r = Math.min(1, c.r + k * 0.3);
           c.g = Math.min(1, c.g + k * 0.55);
           c.b = Math.min(1, c.b + k);
@@ -1665,21 +1671,38 @@ function buildCrops(scene, rand) {
 // 秋天的落叶：贴地的小方片，撒在草地和树下（只在这个季节出现）
 function buildLeaves(scene, rand) {
   if (SEASON !== 'autumn') return null;
-  const geo = new THREE.PlaneGeometry(0.19, 0.13);
-  const N = 240;
+  // 尖头叶形（不是矩形贴片）：两段贝塞尔收出叶尖，铺在地上更像落叶
+  const shape = new THREE.Shape();
+  shape.moveTo(0, -0.115);
+  shape.bezierCurveTo(0.085, -0.06, 0.08, 0.045, 0.012, 0.115);
+  shape.bezierCurveTo(0.006, 0.118, -0.006, 0.118, -0.012, 0.115);
+  shape.bezierCurveTo(-0.08, 0.045, -0.085, -0.06, 0, -0.115);
+  const geo = new THREE.ShapeGeometry(shape, 3);
+  const N = innerWidth < 760 ? 160 : 300;
   const mesh = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), N);
   const dummy = new THREE.Object3D();
   const c = new THREE.Color();
-  const cols = [0xc07a34, 0xa8652c, 0xc9a03c, 0x8f4a28, 0xb8904a, 0x9a6a30];
+  const cols = [0xc07a34, 0xa8652c, 0xc9a03c, 0x8f4a28, 0xb8904a, 0x9a6a30, 0xd08a3a];
+  // 落叶聚在树下更自然：果园树群 + 围栏边几棵阔叶树 + 其余满场散落
+  const trees = [[-21, 12.5], [-18, 15.5], [-22, 18.5], [-24, 15.2], [-19.5, 19.5], [16, 15], [-18, -15], [19, -7], [-6, 17], [-19, 4]];
   let placed = 0, guard = 0;
-  while (placed < N && guard < N * 10) {
+  while (placed < N && guard < N * 14) {
     guard++;
-    const x = (rand() * 2 - 1) * (WORLD_HALF - 1.2);
-    const z = (rand() * 2 - 1) * (WORLD_HALF - 1.2);
-    if (distToPath(x, z) < 1.4 || inYard(x, z)) continue;
-    dummy.position.set(x, groundHeight(x, z) + 0.025, z);
-    dummy.rotation.set(-Math.PI / 2, 0, rand() * 6.28);
-    dummy.scale.setScalar(0.6 + rand() * 0.6);
+    let x, z;
+    const roll = placed % 5;
+    if (roll < 2) {
+      const tr = trees[Math.floor(rand() * trees.length)];
+      const a = rand() * Math.PI * 2, r = 0.5 + rand() * 2.1;
+      x = tr[0] + Math.cos(a) * r; z = tr[1] + Math.sin(a) * r;
+    } else {
+      x = (rand() * 2 - 1) * (WORLD_HALF - 1.2);
+      z = (rand() * 2 - 1) * (WORLD_HALF - 1.2);
+    }
+    if (Math.abs(x) > WORLD_HALF - 1 || Math.abs(z) > WORLD_HALF - 1) continue;
+    if (distToPath(x, z) < 1.05 || inYard(x, z)) continue;
+    dummy.position.set(x, groundHeight(x, z) + 0.032, z);
+    dummy.rotation.set(-Math.PI / 2 + (rand() - 0.5) * 0.15, 0, rand() * 6.28);
+    dummy.scale.setScalar(0.5 + rand() * 0.55);
     dummy.updateMatrix();
     mesh.setMatrixAt(placed, dummy.matrix);
     c.setHex(cols[Math.floor(rand() * cols.length)]);
@@ -1689,6 +1712,7 @@ function buildLeaves(scene, rand) {
   mesh.count = placed;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;   // placed===0 时它是 null
   mesh.castShadow = false;
+  mesh.receiveShadow = true;
   scene.add(mesh);
   return mesh;
 }
@@ -1768,16 +1792,44 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
     }
     return true;
   };
-  // 5 根叶片扇形散开：3 根直立细棍读起来是"草刺"，成簇的叶片才像草
+  // 单根草叶：细长的弯叶（3 排顶点收出叶尖），比原来 5 根方块更纤细自然；
+  // 7 根一簇只要 28 个三角形（原来 5 个小方块 = 60 三角形），省下的预算用来把密度翻倍。
+  const blade = (() => {
+    const h = 0.34;
+    const rows = [[0, 0.024, 0], [h * 0.55, 0.017, 0.035], [h, 0.002, 0.105]];
+    const v = [];
+    for (let i = 0; i < rows.length - 1; i++) {
+      const [y0, w0, x0] = rows[i], [y1, w1, x1] = rows[i + 1];
+      v.push(x0 - w0, y0, 0, x0 + w0, y0, 0, x1 + w1, y1, 0);
+      v.push(x0 - w0, y0, 0, x1 + w1, y1, 0, x1 - w1, y1, 0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(v), 3));
+    g.computeVertexNormals();
+    return g;
+  })();
   const tuft = mergeGeos([
-    { geo: new THREE.BoxGeometry(0.03, 0.34, 0.03), pos: [0, 0.17, 0], rot: [0.05, 0, 0.1] },
-    { geo: new THREE.BoxGeometry(0.028, 0.29, 0.028), pos: [0.05, 0.145, 0.02], rot: [0, 1.1, -0.3] },
-    { geo: new THREE.BoxGeometry(0.026, 0.25, 0.026), pos: [-0.05, 0.125, -0.02], rot: [0, 2.2, 0.34] },
-    { geo: new THREE.BoxGeometry(0.024, 0.21, 0.024), pos: [0.02, 0.105, 0.06], rot: [0.3, 0.6, -0.16] },
-    { geo: new THREE.BoxGeometry(0.024, 0.19, 0.024), pos: [-0.03, 0.095, -0.06], rot: [-0.26, 1.7, 0.22] },
+    { geo: blade, rot: [0.10, 0.2, 0.10], scale: [1, 1.0, 1] },
+    { geo: blade, rot: [-0.06, 1.05, 0.22], scale: [1, 0.86, 1], pos: [0.015, 0, 0.01] },
+    { geo: blade, rot: [0.14, 1.95, -0.18], scale: [1, 0.92, 1], pos: [-0.01, 0, 0.02] },
+    { geo: blade, rot: [-0.16, 2.85, -0.08], scale: [1, 0.76, 1], pos: [0.01, 0, -0.01] },
+    { geo: blade, rot: [0.04, 3.75, 0.26], scale: [1, 1.04, 1], pos: [-0.015, 0, 0] },
+    { geo: blade, rot: [-0.1, 4.65, -0.24], scale: [1, 0.8, 1], pos: [0, 0, 0.015] },
+    { geo: blade, rot: [0.18, 5.55, 0.02], scale: [1, 0.7, 1] },
   ]);
-  const N = innerWidth < 760 ? 300 : 460;   // 成簇之后需要更多草叶才铺得满（手机仍少一档）
-  const blades = new THREE.InstancedMesh(tuft, windify(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.16), N);
+  blade.dispose();
+  // 草叶自带的明暗梯度：根部压暗 0.68、叶尖提亮 1.1（与实例色相乘），草簇不再是一根根死黑棍
+  {
+    const tp = tuft.attributes.position, n = tp.count;
+    const tc = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const k = 0.68 + Math.min(1, Math.max(0, tp.getY(i) / 0.36)) * 0.42;
+      tc[i * 3] = k; tc[i * 3 + 1] = k; tc[i * 3 + 2] = k;
+    }
+    tuft.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+  }
+  const N = innerWidth < 760 ? 470 : 1080;   // 叶片变细后密度再翻一倍，铺满空地但不糊成一片
+  const blades = new THREE.InstancedMesh(tuft, windify(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide, vertexColors: true }), 0.16), N);
   const dummy = new THREE.Object3D();
   const c = new THREE.Color();
   const greens = (SEASON_PALETTE[SEASON] || SEASON_PALETTE.summer).grass;
@@ -1791,8 +1843,13 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
     // 出生点镜头下沿的前景草丛（默认朝西北看时画面最下方不再空）
     { x: 2.9, z: 3.1, r: 1.7 }, { x: -2.3, z: 3.6, r: 1.5 }, { x: 4.4, z: 4.2, r: 1.3 },
     { x: 5.6, z: -4.6, r: 1.8 }, { x: 3.2, z: -6.2, r: 1.4 },
+    // 中景靠右 / 路边补几簇，别让农场边缘只剩光地
+    { x: -1.5, z: -6.8, r: 1.5 }, { x: 7.2, z: -10.2, r: 1.5 }, { x: -9.4, z: -1.2, r: 1.4 },
+    { x: 10.8, z: -2.6, r: 1.5 }, { x: -4.2, z: 1.0, r: 1.4 },
+    { x: 0.6, z: -4.0, r: 1.5 }, { x: -7.6, z: -4.6, r: 1.4 }, { x: 4.6, z: -2.6, r: 1.35 },
+    { x: -11.2, z: -4.2, r: 1.5 }, { x: 8.8, z: 0.8, r: 1.4 },
   ];
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 26; i++) {
     const a = rand() * Math.PI * 2, r = 5 + rand() * (WORLD_HALF - 7);
     clusters.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: 0.9 + rand() * 1.7 });
   }
@@ -1810,14 +1867,15 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
       gz = (rand() * 2 - 1) * (WORLD_HALF - 1.2);
     }
     // 土路、菜畦、池塘上不长草（否则草会从路里冒出来）
-    for (let k = 0; k < 6 && distToPath(gx, gz) < 1.9; k++) {
+    // 1.3m 刚好贴着路沿（主路半宽 1.05m），别在路边留一圈光秃秃的空带
+    for (let k = 0; k < 6 && distToPath(gx, gz) < 1.3; k++) {
       const cl = pickCluster();
       const a = rand() * Math.PI * 2, rr = Math.sqrt(rand()) * cl.r;
       gx = cl.x + Math.cos(a) * rr;
       gz = cl.z + Math.sin(a) * rr;
     }
     if (Math.abs(gx) > WORLD_HALF - 1 || Math.abs(gz) > WORLD_HALF - 1) continue;
-    if (distToPath(gx, gz) < 1.9 || inYard(gx, gz) || !clearOfProps(gx, gz)) continue;
+    if (distToPath(gx, gz) < 1.3 || inYard(gx, gz) || !clearOfProps(gx, gz)) continue;
     dummy.position.set(gx, groundHeight(gx, gz) + 0.02, gz);
     dummy.rotation.set(0, rand() * 3.14, 0);
     dummy.scale.setScalar(0.6 + rand() * 1.15);   // 高矮差别大一点，才像野草
@@ -1832,15 +1890,20 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
   if (blades.instanceColor) blades.instanceColor.needsUpdate = true;
   scene.add(blades);
 
-  // 野花：小茎 + 花头
-  const flower = mergeGeos([
-    { geo: new THREE.CylinderGeometry(0.011, 0.015, 0.22, 4), pos: [0, 0.11, 0] },
-    { geo: new THREE.IcosahedronGeometry(0.06, 0), pos: [0, 0.25, 0] },
-  ]);
+  // 野花：小茎 + 五瓣花头（Octahedron 压扁当花瓣；比原来的圆球更读得出是花）
+  const fparts = [{ geo: new THREE.CylinderGeometry(0.008, 0.013, 0.2, 4), pos: [0, 0.1, 0] }];
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    fparts.push({ geo: new THREE.OctahedronGeometry(1, 0), pos: [Math.cos(a) * 0.045, 0.238, Math.sin(a) * 0.045],
+      rot: [0, a, 0.35], scale: [0.052, 0.013, 0.028] });
+  }
+  fparts.push({ geo: new THREE.OctahedronGeometry(1, 0), pos: [0, 0.25, 0], scale: [0.026, 0.022, 0.026] });
+  const flower = mergeGeos(fparts);
   // 冬天没有花：只留少量干枯的草穗（枯黄色、数量大减）；春天花最多
   const winter = SEASON === 'winter';
-  const M = winter ? 60 : (SEASON === 'spring' ? 420 : 240);
-  const flowers = new THREE.InstancedMesh(flower, windify(new THREE.MeshLambertMaterial({ color: 0xffffff }), 0.12), M);
+  const baseM = winter ? 110 : (SEASON === 'spring' ? 580 : SEASON === 'summer' ? 420 : 430);
+  const M = Math.round(baseM * (innerWidth < 760 ? 0.62 : 1));
+  const flowers = new THREE.InstancedMesh(flower, windify(new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), 0.12), M);
   // 每季只留 3~4 种花色：以前 6 色散撒，远看像一把彩色图钉
   const cols = winter
     ? [0xc9b98a, 0xa8946a, 0xd8cba0]
@@ -1856,7 +1919,7 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
     { x: 2.2, z: 3.4, r: 1.5 }, { x: -1.8, z: 3.9, r: 1.3 }, { x: 4.2, z: 3.0, r: 1.2 },
     { x: 4.8, z: -5.8, r: 1.2 }, { x: 7.2, z: -2.2, r: 1.0 },
   ];
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 12; i++) {
     const a = rand() * Math.PI * 2, r = 6 + rand() * (WORLD_HALF - 8);
     fclusters.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: 0.8 + rand() * 1.4 });
   }
@@ -1876,7 +1939,7 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
       fz = cl.z + Math.sin(a) * rr;
     }
     if (Math.abs(fx) > WORLD_HALF - 1 || Math.abs(fz) > WORLD_HALF - 1) continue;
-    if (distToPath(fx, fz) < 1.7 || inYard(fx, fz) || !clearOfProps(fx, fz)) continue;
+    if (distToPath(fx, fz) < 1.3 || inYard(fx, fz) || !clearOfProps(fx, fz)) continue;
     dummy.position.set(fx, groundHeight(fx, fz) + 0.02, fz);
     dummy.rotation.set(0, rand() * 3.14, 0);
     dummy.scale.setScalar(0.7 + rand() * 0.5);
@@ -1961,6 +2024,18 @@ function buildGroundDetails(scene) {
     [13.5, -6.5, 4.0, 2.6, 0], [10, -18.6, 3.6, 2.4, 0], [17.5, -20, 5.0, 5.0, 0], [17.3, 13.7, 2.6, 1.8, 0],
     [31, -9, 8.6, 8.6, 0], [30.5, 6, 5.0, 5.0, 0],
   ];
+  // 1.6.0 新增的生活小物 / 作物：也补一层很薄的接触影，别让它们像贴纸一样浮在地上
+  shadows.push([-13.1, -6.8, 1.5, 1.3, 0], [13.3, 10.5, 1.1, 1.1, 0], [2.0, 7.1, 0.9, 0.9, 0],
+    [-18.6, -2.4, 1.3, 1.2, 0]);
+  if (SEASON !== 'winter') shadows.push([-6.6, 16.2, 1.2, 1.2, 0], [18.4, 14.6, 1.0, 1.0, 0]);
+  if (SEASON === 'autumn') {
+    shadows.push([16.4, 3.75, 1.0, 1.0, 0], [17.6, 3.6, 1.1, 1.1, 0], [18.8, 3.8, 0.95, 0.95, 0],
+      [20.0, 3.55, 1.05, 1.05, 0], [15.5, 12.7, 1.3, 1.3, 0], [17.2, 12.4, 1.2, 1.2, 0], [19.0, 12.8, 1.25, 1.25, 0]);
+  }
+  if (SEASON === 'winter') {
+    shadows.push([-4.6, -6.4, 2.2, 2.0, 0], [-17.7, -10.5, 2.4, 2.2, 0], [28.6, -17.2, 2.8, 2.8, 0],
+      [-28.4, 16.6, 2.8, 2.8, 0], [-22.6, -9.8, 2.2, 2.2, 0]);
+  }
   for (const [x, z, sx, sz, ry] of shadows) {
     c.add('__shadow', G.planeFlat, x, groundHeight(x, z) + 0.022, z, [0, ry, 0], [sx, 1, sz]);
   }
@@ -1980,14 +2055,42 @@ function buildGroundDetails(scene) {
   }
 }
 
+// 环境贴图（PMREM）：给 Standard 材质（精细模型 / 水面 / 金属）一点天空与地面反光，
+// 让不同朝向的面有冷暖变化和高光滚降，而不是只吃一盏平行光的平涂。
+function makeEnvironment(renderer) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 256);
+  sky.addColorStop(0, '#5f9edb'); sky.addColorStop(0.38, '#9fcbe8');
+  sky.addColorStop(0.5, '#e8dcc0'); sky.addColorStop(0.54, '#7c8f56'); sky.addColorStop(1, '#3b4627');
+  g.fillStyle = sky; g.fillRect(0, 0, 512, 256);
+  const sun = g.createRadialGradient(380, 58, 2, 380, 58, 70);
+  sun.addColorStop(0, 'rgba(255,248,225,1)'); sun.addColorStop(0.35, 'rgba(255,238,200,0.55)');
+  sun.addColorStop(1, 'rgba(255,238,200,0)');
+  g.fillStyle = sun; g.fillRect(0, 0, 512, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const pm = new THREE.PMREMGenerator(renderer);
+  pm.compileEquirectangularShader();
+  const rt = pm.fromEquirectangular(tex);
+  pm.dispose();
+  tex.dispose();
+  return rt.texture;
+}
+
 export function buildScene(renderer, opts = {}) {
   // lite：省流量档（关阴影）；calm：prefers-reduced-motion（停装饰动效，玩家/鸡的动作不归这里管）
   const lite = !!opts.lite;
   const calm = !!opts.calm;
   const scene = new THREE.Scene();
+  const lampFx = { spMat: null, poolMat: null };
   scene.background = new THREE.Color(0xbfe0f2);
+  // 环境反射统一由场景 env 提供（模型/水/金属的 Standard 材质会自动取用）
+  try { scene.environment = makeEnvironment(renderer); } catch { /* 无 WebGL 环境（测试/降级）时跳过 */ }
   // 雾：near 拉远一点（近景保持通透），far 收一点但配合更深的雾色，远景层次不被洗白
-  scene.fog = new THREE.Fog(0xcfe7f5, 46, 142);
+  scene.fog = new THREE.Fog(0xcfe7f5, 42, 124);
 
   const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 220);
 
@@ -2030,8 +2133,14 @@ export function buildScene(renderer, opts = {}) {
   // 太阳压低一点：顶光影子短、画面偏平；压低后影子拉长，立体感强很多（阴影范围也要跟着放大）
   sun.position.set(30, 20, 10);
   sun.castShadow = !lite;
-  // 窄屏（手机）上阴影贴图降一档：2048² 的阴影 pass 在手机上很贵，1024² 在手机尺寸下几乎看不出差别
-  let shadowSize = innerWidth < 760 ? 1024 : 2048;
+  // 冷色补光（不投影）：给暗面一点冷暖反差和高光层次，逆光/平光时模型不会糊成一团
+  const fill = new THREE.DirectionalLight(0xa8c8ff, 0.32);
+  fill.position.set(-18, 14, -16);
+  fill.castShadow = false;
+  scene.add(fill);
+  // 窄屏（手机）上阴影贴图降一档：2048² 的阴影 pass 在手机上很贵，1024² 在手机尺寸下几乎看不出差别；
+  // 桌面端给 4096²（阴影边缘更干净，尤其在逆光长影下）
+  let shadowSize = lite ? 1024 : (innerWidth < 760 ? 1024 : innerWidth < 1100 ? 2048 : 4096);
   sun.shadow.mapSize.set(shadowSize, shadowSize);
   sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
   sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
@@ -2351,6 +2460,19 @@ export function buildScene(renderer, opts = {}) {
   for (let i = 0; i < 30; i++) {
     const fx = 9 + (rand() * 2 - 1) * 1.7, fz = 11 + (rand() * 2 - 1) * 1.3;
     deco.add('wheat', G.box, fx, groundHeight(fx, fz) + 0.025, fz, [0, rand() * 3, 0], [0.1, 0.02, 0.07]);
+  }
+  // 主路边的三盏小灯柱：白天是木桩玻璃灯，黄昏灯罩自发光 + bloom 柔光
+  const lampHeads = [];
+  for (const [lx, lz, ry] of [[-6.6, -3.7, 0.5], [-2.8, -0.9, -0.4], [-3.8, -6.7, 0.9]]) {
+    const ly = groundHeight(lx, lz);
+    const ax = lx + Math.cos(ry) * 0.22, az = lz - Math.sin(ry) * 0.22;
+    deco.add('plankDark', G.box, lx, ly + 0.95, lz, null, [0.1, 1.9, 0.1]);
+    deco.add('plankDark', G.box, lx, ly + 0.05, lz, null, [0.3, 0.1, 0.3]);
+    deco.add('plankDark', G.box, lx, ly + 1.92, lz, [0, ry, 0], [0.46, 0.07, 0.07]);
+    deco.add('metal', G.box, ax, ly + 1.78, az, null, [0.24, 0.24, 0.24]);
+    deco.add('lamp', G.box, ax, ly + 1.78, az, null, [0.17, 0.19, 0.17]);
+    deco.add('plankDark', G.cone6, ax, ly + 1.94, az, null, [0.2, 0.11, 0.2]);
+    lampHeads.push([ax, ly + 1.78, az]);
   }
   // 围栏外的邻居家：门前小路尽头的生活痕迹（房子本体是 精细模型，见 js/models.js 的 DECOR）
   {
@@ -2708,9 +2830,13 @@ export function buildScene(renderer, opts = {}) {
       sunPos: new THREE.Vector3(p.sunPos[0], p.sunPos[1], p.sunPos[2]),
       hemiSky: new THREE.Color(tint ? tint.hemiSky : p.hemiSky),
       hemiGround: new THREE.Color(tint ? tint.hemiGround : p.hemiGround), hemiI: p.hemiI,
+      fill: new THREE.Color(p.fill || 0xa8c8ff), fillI: p.fillI == null ? 0.25 : p.fillI,
+      fillPos: new THREE.Vector3(...(p.fillPos || [-18, 14, -16])),
       ground: new THREE.Color(tint && tint.ground != null ? tint.ground : p.ground),
       shadowI: p.shadowInt,
       glow: new THREE.Color(tint ? tint.glow : p.glow), glowOpacity: p.glowOpacity, glowSize: p.glowSize,
+      lampI: p.lampI == null ? 0.85 : p.lampI,
+      lampGlow: p.lampGlow == null ? 0 : p.lampGlow,
       cloud: new THREE.Color(mode === 'day' ? (tint ? 0xffffff : p.cloud) : p.cloud),
       fireflies: mode === 'dusk' && SEASON === 'summer',
     };
@@ -2719,8 +2845,10 @@ export function buildScene(renderer, opts = {}) {
     dst.top.copy(src.top); dst.mid.copy(src.mid); dst.bot.copy(src.bot);
     dst.fog.copy(src.fog); dst.sun.copy(src.sun); dst.sunI = src.sunI; dst.sunPos.copy(src.sunPos);
     dst.hemiSky.copy(src.hemiSky); dst.hemiGround.copy(src.hemiGround); dst.hemiI = src.hemiI;
+    dst.fill.copy(src.fill); dst.fillI = src.fillI; dst.fillPos.copy(src.fillPos);
     dst.ground.copy(src.ground); dst.shadowI = src.shadowI;
     dst.glow.copy(src.glow); dst.glowOpacity = src.glowOpacity; dst.glowSize = src.glowSize;
+    dst.lampI = src.lampI; dst.lampGlow = src.lampGlow;
     dst.cloud.copy(src.cloud); dst.fireflies = src.fireflies;
   };
   const mixLight = (out, a, b, k) => {
@@ -2730,11 +2858,16 @@ export function buildScene(renderer, opts = {}) {
     out.sunPos.copy(a.sunPos).lerp(b.sunPos, k);
     out.hemiSky.copy(a.hemiSky).lerp(b.hemiSky, k); out.hemiGround.copy(a.hemiGround).lerp(b.hemiGround, k);
     out.hemiI = a.hemiI + (b.hemiI - a.hemiI) * k;
+    out.fill.copy(a.fill).lerp(b.fill, k);
+    out.fillI = a.fillI + (b.fillI - a.fillI) * k;
+    out.fillPos.copy(a.fillPos).lerp(b.fillPos, k);
     out.ground.copy(a.ground).lerp(b.ground, k);
     out.shadowI = a.shadowI + (b.shadowI - a.shadowI) * k;
     out.glow.copy(a.glow).lerp(b.glow, k);
     out.glowOpacity = a.glowOpacity + (b.glowOpacity - a.glowOpacity) * k;
     out.glowSize = a.glowSize + (b.glowSize - a.glowSize) * k;
+    out.lampI = a.lampI + (b.lampI - a.lampI) * k;
+    out.lampGlow = a.lampGlow + (b.lampGlow - a.lampGlow) * k;
     out.cloud.copy(a.cloud).lerp(b.cloud, k);
     out.fireflies = b.fireflies;
   };
@@ -2749,6 +2882,9 @@ export function buildScene(renderer, opts = {}) {
     hemi.color.copy(s.hemiSky);
     hemi.groundColor.copy(s.hemiGround);
     hemi.intensity = s.hemiI;
+    fill.color.copy(s.fill);
+    fill.intensity = s.fillI;
+    fill.position.copy(s.fillPos);
     ground.material.color.copy(s.ground);
     if ('intensity' in sun.shadow) sun.shadow.intensity = s.shadowI;
     // 太阳光晕：跟着太阳方向摆到天穹上，黄昏更大更暖
@@ -2761,6 +2897,10 @@ export function buildScene(renderer, opts = {}) {
     }
     // 云染色：低模云共用 MAT.cloud，直接改共享材质（黄昏偏暖、白天保持白）
     MAT.cloud.color.copy(s.cloud);
+    // 灯罩自发光：黄昏提亮（HDR，交给 bloom 晕开)，白天只是普通玻璃灯
+    MAT.lamp.emissiveIntensity = s.lampI;
+    if (lampFx.spMat) lampFx.spMat.opacity = s.lampGlow;
+    if (lampFx.poolMat) lampFx.poolMat.opacity = s.lampGlow * 0.5;
     if (fireflies) fireflies.pts.visible = s.fireflies;
   };
   const litFrom = lightState('day');
@@ -2851,9 +2991,39 @@ export function buildScene(renderer, opts = {}) {
     }
   }
 
+  // 灯罩光晕 / 地面暖光池（只靠附加混合贴片，不增加动态点光源开销；黄昏由 applyLight 淡入）
+  {
+    const glowTex = radialTexture('rgba(255,228,170,1)', 'rgba(255,150,70,0)');
+    const spots = lampHeads.concat([[28.92, groundHeight(28.6, -6.3) + 2.0, -6.3]]);
+    const spMat = new THREE.SpriteMaterial({
+      map: glowTex, color: 0xffb870, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: 0, fog: false, toneMapped: false,
+    });
+    const poolItems = [];
+    for (const [hx, hy, hz] of spots) {
+      const sp = new THREE.Sprite(spMat);
+      sp.position.set(hx, hy, hz);
+      sp.scale.set(1.45, 1.45, 1);
+      sp.renderOrder = 4;
+      scene.add(sp);
+      poolItems.push({ geo: new THREE.PlaneGeometry(3.6, 3.6).rotateX(-Math.PI / 2), pos: [hx, groundHeight(hx, hz) + 0.055, hz] });
+    }
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: glowTex, color: 0xff9a4a, transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending, opacity: 0, fog: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    });
+    const pool = new THREE.Mesh(mergeGeos(poolItems), poolMat);
+    pool.renderOrder = 4;
+    scene.add(pool);
+    lampFx.spMat = spMat;
+    lampFx.poolMat = poolMat;
+  }
+
   // 自建道具的雪层：所有道具都摆完了再合并（冬天只多 1 次 draw call）
   if (SEASON === 'winter') flushSnowCaps(scene);
 
+  const swayers = [];      // 会随风轻摆的精细植物（models.js 注册；每根各自相位与幅度）
   let tt = 0;
   const update = (dt) => {
     // 光照在 day/dusk 之间插值（setLighting 开了过渡时才走）
@@ -2910,6 +3080,10 @@ export function buildScene(renderer, opts = {}) {
       c.position.x += dt * 0.6;
       if (c.position.x > 96) c.position.x = -96;
     }
+    for (const s of swayers) {                 // 树木 / 向日葵 / 南瓜：根部不动，树冠轻轻摆
+      s.g.rotation.z = Math.sin(tt * 0.9 + s.ph) * s.amp;
+      s.g.rotation.x = Math.cos(tt * 0.72 + s.ph * 1.31) * s.amp * 0.55;
+    }
     if (far.hub) far.hub.rotation.z += dt * 0.45;
     wheelGroup.rotation.z -= dt * 0.32;
     for (const s of spinners) s.rotation.z -= dt * 0.32;
@@ -2920,7 +3094,12 @@ export function buildScene(renderer, opts = {}) {
     scene, camera, obstacles: [], boxObstacles, sun, update, setLighting,
     swappable,
     spinners,
-    /** 窗口尺寸变了：阴影贴图档位跟着换（手机窄屏 1024²、桌面 2048²）。
+    /** 注册会随风轻摆的精细植物（模型克隆体）；amp 弧度很小，只给树冠/花头一点生命感 */
+    registerSway(g, amp = 0.01) {
+      if (!g) return;
+      swayers.push({ g, amp, ph: (Math.abs(g.position.x) * 1.7 + Math.abs(g.position.z) * 0.9) % 6.283 });
+    },
+    /** 窗口尺寸变了：阴影贴图档位跟着换（手机窄屏 1024²、中等宽度 2048²、桌面 4096²）。
      *  换完必须 dispose 旧的 map，否则 three 会一直留着那张 GPU 纹理。 */
     resize(size) {
       if (size === shadowSize) return;

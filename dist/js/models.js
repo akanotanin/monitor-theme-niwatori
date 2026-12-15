@@ -8,10 +8,10 @@
 //   这批模型的长边在 +z，我们的道具长边在 +x，所以需要 +90° 的朝向修正。
 
 import * as THREE from 'three';
-import { MODEL_IDS } from './model-ids.js?v=1.6.1';
-import { loadModel, cloneModel } from './glb-models.js?v=1.6.1';
-import { LITE } from './prefs.js?v=1.6.1';
-import { addSnowCap, flushSnowCaps } from './world.js?v=1.6.1';
+import { MODEL_IDS } from './model-ids.js?v=1.7.0';
+import { loadModel, cloneModel } from './glb-models.js?v=1.7.0';
+import { LITE } from './prefs.js?v=1.7.0';
+import { addSnowCap, flushSnowCaps } from './world.js?v=1.7.0';
 
 
 export const PF_VERSION = 10;   // 改这个文件时 +1，方便确认浏览器真的拿到了新代码
@@ -169,8 +169,15 @@ if (!LITE) {
 }
 
 
-/**
- * 把 PLAN 里的道具逐个换成 精细模型，再摆上 DECOR（省流量档不摆）。
+/** 会随风轻摆的精细植物（根部保持不动）：橡树/苹果树/李树/向日葵/南瓜/雪松/矮松 */
+const SWAY_AMP = {
+  'oak-tree-50ee7c': 0.012, 'broadleaf-oak-997c22': 0.011,
+  'apple-tree-ef0ba0': 0.013, 'plum-tree-565179': 0.013,
+  'sunflower-80ce15': 0.022, 'pumpkin-crop-7de137': 0.004,
+  'snow-laden-spruce-36716e': 0.008, 'dwarf-pine-mat-faee77': 0.008,
+};
+
+/** 把 PLAN 里的道具逐个换成 精细模型，再摆上 DECOR（省流量档不摆）。
  * 自建版在 world.js 里是**先藏起来的**（不让人先看到"旧模型"）；这里换成功就保持隐藏，
  * 换不上（超时/被墙）就把那个自建版放出来，位置不会空着。返回成功数量。
  */
@@ -186,6 +193,7 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
     if (!o) throw new Error('no prop');
     place(g, o.x, o.z, p.yaw, p.s, groundHeight);
     g.userData.pf = p.id;
+    if (world.registerSway && SWAY_AMP[p.id]) world.registerSway(g, SWAY_AMP[p.id]);
     // 模型自带的"能转的部件"（水车的轮子）：挂到 world.spinners，由渲染循环转
     g.traverse((m) => {
       if (world.spinners && m.name === 'wheel') world.spinners.push(m);   // 只认名字正好是 wheel 的组（拖拉机也有 wheel-* 子网格，别一起转）
@@ -197,6 +205,7 @@ export async function decorate(world, scene, groundHeight, opts = {}) {
     const g = await loadOne(p.id, timeout);
     place(g, p.x, p.z, p.yaw, p.s, groundHeight, p.dy || 0);
     g.userData.pf = p.id;
+    if (world.registerSway && SWAY_AMP[p.id]) world.registerSway(g, SWAY_AMP[p.id]);
     scene.add(g);
     addSnowCap(g);
   }]);

@@ -14,16 +14,19 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 const MODEL_DIR = new URL('../vendor/models/', import.meta.url).href;
 
 // ---------- 材质统一 ----------
-// GLB 自带的是 PBR（Standard）材质，和场景里自建的 Lambert 道具是两套光照语言：
-// 一个偏写实、一个偏平面，同框就会"两种画风"。这里在模型缓存前统一转成 Lambert，
-// 并乘一层暖色 tint（压掉贴图里的高饱和与金属感），让精细模型落进同一套色板里。
+// GLB 自带的是 PBR（Standard）材质，和场景里自建的 Lambert 道具是两套光照语言。
+// 统一转成带一点环境反光的 Standard（低粗糙度 + 低 env 强度）：保留 PBR 的细微高光/体积感，
+// 又乘一层暖色 tint 压掉贴图里的高饱和与金属感，让精细模型落进同一套色板里。
+// ★ 同一份源材质只转一次（WeakMap 缓存）：原来每个 mesh 各建一份材质，场景里会多出上百个重复材质。
 const TINT = new THREE.Color(0xf6efe2);
+const convCache = new WeakMap();
 function unifyMaterials(root) {
   root.traverse((o) => {
     if (!o.isMesh || !o.material) return;
     const conv = (m) => {
-      if (m.isMeshLambertMaterial && m.userData.__unified) return m;
-      const next = new THREE.MeshLambertMaterial({
+      if (m.isMeshStandardMaterial && m.userData.__unified) return m;
+      if (convCache.has(m)) return convCache.get(m);
+      const next = new THREE.MeshStandardMaterial({
         map: m.map || null,
         color: (m.color || new THREE.Color(0xffffff)).clone().multiply(TINT),
         vertexColors: !!m.vertexColors,
@@ -32,10 +35,34 @@ function unifyMaterials(root) {
         alphaTest: m.alphaTest || 0,
         side: m.side,
         depthWrite: m.depthWrite,
+        roughness: Math.max(0.42, Math.min(1, (m.roughness ?? 0.85) * 0.8)),
+        metalness: m.metalness || 0,
+        envMapIntensity: 0.55,
       });
       next.userData.__unified = true;
+      // 极轻的程序化表面颗粒（object-space 三线性噪声 ±8%）：低模纯顶点色不再像塑料块，
+      // 近看有手绘/微缩模型那种细微色差；不依赖贴图，也不改变轮廓。
+      next.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vPfLocal;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPfLocal = position;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>
+            varying vec3 vPfLocal;
+            float pfHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+            float pfNoise(vec3 x) {
+              vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(mix(pfHash(i), pfHash(i + vec3(1,0,0)), f.x), mix(pfHash(i + vec3(0,1,0)), pfHash(i + vec3(1,1,0)), f.x), f.y),
+                         mix(mix(pfHash(i + vec3(0,0,1)), pfHash(i + vec3(1,0,1)), f.x), mix(pfHash(i + vec3(0,1,1)), pfHash(i + vec3(1,1,1)), f.x), f.y), f.z);
+            }`)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            { float n = pfNoise(vPfLocal * 5.5) * 0.65 + pfNoise(vPfLocal * 13.0) * 0.35;
+              diffuseColor.rgb *= 0.92 + n * 0.16; }`);
+      };
+      next.customProgramCacheKey = () => 'pf-grain';
       if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
       if (m.map && 'anisotropy' in m.map) m.map.anisotropy = Math.max(m.map.anisotropy, 4);
+      convCache.set(m, next);
       return next;
     };
     const wasArray = Array.isArray(o.material);
@@ -63,7 +90,7 @@ export function loadModel(id, timeout = 8000) {
           scene.traverse((m) => {
             if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; }
           });
-          unifyMaterials(scene);   // 统一成 Lambert + 暖色 tint，和自建道具同一套光照语言
+          unifyMaterials(scene);   // 统一成 Standard + 暖色 tint + 颗粒 shader，和自建道具同一套光照语言
           resolve(scene);
         },
         undefined,

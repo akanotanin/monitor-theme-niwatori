@@ -324,9 +324,10 @@ body.touch #me{bottom:calc(154px + env(safe-area-inset-bottom))}
 .pbar .track{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
 .pbar .fill{display:block;height:100%;border-radius:999px;background:var(--ok)}
 .pbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:#e8e0c8}
-/* 流量条：右侧放「本月已用 / 套餐上限」，数值较长，改成自适应宽度 */
-.pbar.pflow{grid-template-columns:34px 1fr auto}
-.pflow em{font-size:10.5px;white-space:nowrap}
+/* 流量条：右侧放「本月已用/套餐上限」。数值列用固定宽，四行进度条才能左右对齐、
+   各卡片之间也能对齐（以前 auto 随文字长度变化，条的长度参差不齐） */
+.pbar.pflow{grid-template-columns:34px minmax(0,1fr) 112px}
+.pflow em{font-size:10px;letter-spacing:-.1px;white-space:nowrap;overflow:hidden}
 .pfoot{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sub);
   font-variant-numeric:tabular-nums}
 .pfoot .hi{color:var(--accent)}

@@ -54,6 +54,7 @@ uniform vec2 uTexel;
 uniform float uNear;
 uniform float uFar;
 uniform float uAO;
+uniform float uAO2;
 uniform float uEdge;
 uniform float uTime;
 uniform float uBloom;
@@ -97,11 +98,21 @@ void main() {
   float ang = hash(vUv * uResolution) * 6.2831853;
   for (int i = 0; i < 6; i++) {
     float a = ang + float(i) * 1.0471976;
-    vec2 off = vec2(cos(a), sin(a)) * uTexel * 6.0;
+    vec2 off = vec2(cos(a), sin(a)) * uTexel * 5.0;
     float nd = linDepth(texture2D(tDepth, vUv + off).x);
-    ao += clamp((ld - nd) / max(0.001, ld * 0.09), 0.0, 1.0);
+    ao += clamp((ld - nd) / max(0.001, ld * 0.075), 0.0, 1.0);
   }
-  ao = 1.0 - (ao / 6.0) * uAO;
+  float aoDiv = 6.0;
+  if (uAO2 > 0.5) {
+    for (int i = 0; i < 6; i++) {
+      float a = ang + float(i) * 1.0471976 + 0.5235988;
+      vec2 off = vec2(cos(a), sin(a)) * uTexel * 11.0;
+      float nd = linDepth(texture2D(tDepth, vUv + off).x);
+      ao += 0.55 * clamp((ld - nd) / max(0.001, ld * 0.09), 0.0, 1.0);
+    }
+    aoDiv = 9.3;
+  }
+  ao = 1.0 - (ao / aoDiv) * uAO;
   c *= ao;
 
   // ---- 风格化描边：深度梯度大的地方压一条细暗线（"绘本线描"）----
@@ -118,7 +129,7 @@ void main() {
 
   // 分级：暗部压一点冷青、高光提一点暖黄 —— 一眼看过去"有阳光"
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c += mix(vec3(-0.007, -0.001, 0.010), vec3(0.012, 0.005, -0.009), smoothstep(0.0, 1.0, l));
+  c += mix(vec3(-0.012, -0.002, 0.016), vec3(0.020, 0.008, -0.014), smoothstep(0.0, 1.0, l));
 
   c = (c - 0.5) * uContrast + 0.5;
   float lg = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -207,6 +218,7 @@ export function createPost(renderer, opts = {}) {
     edge: 0.42,
     ...(opts.tone || {}),
   };
+  const high = opts.high !== false;
   const compositeMat = new THREE.ShaderMaterial({
     uniforms: {
       tScene: { value: null },
@@ -217,6 +229,7 @@ export function createPost(renderer, opts = {}) {
       uNear: { value: 0.1 },
       uFar: { value: 220 },
       uAO: { value: 0.7 },
+      uAO2: { value: high ? 1 : 0 },
       uEdge: { value: 0.42 },
       uTime: { value: 0 },
       uBloom: { value: tn.bloom },

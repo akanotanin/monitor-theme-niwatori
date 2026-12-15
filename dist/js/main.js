@@ -1,20 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.6.1';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.6.1';
-import { Chicken } from './chicken.js?v=1.6.1';
-import { Npc } from './npc.js?v=1.6.1';
-import { Goose, GOOSE } from './goose.js?v=1.6.1';
-import { Dog, DOG } from './dog.js?v=1.6.1';
-import { Hud } from './hud.js?v=1.6.1';
-import { Net } from './net.js?v=1.6.1';
-import { SoloFarm } from './solo.js?v=1.6.1';
-import { Feathers, Dust } from './feathers.js?v=1.6.1';
-import { Sfx } from './sfx.js?v=1.6.1';
-import { decorate } from './models.js?v=1.6.1';
-import { LITE, CALM } from './prefs.js?v=1.6.1';
-import { createPost } from './post.js?v=1.6.1';
-import * as CFG from './config.js?v=1.6.1';
+import { Farm, CONF } from './data.js?v=1.7.0';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.7.0';
+import { Chicken } from './chicken.js?v=1.7.0';
+import { Npc } from './npc.js?v=1.7.0';
+import { Goose, GOOSE } from './goose.js?v=1.7.0';
+import { Dog, DOG } from './dog.js?v=1.7.0';
+import { Hud } from './hud.js?v=1.7.0';
+import { Net } from './net.js?v=1.7.0';
+import { SoloFarm } from './solo.js?v=1.7.0';
+import { Feathers, Dust } from './feathers.js?v=1.7.0';
+import { Sfx } from './sfx.js?v=1.7.0';
+import { decorate } from './models.js?v=1.7.0';
+import { LITE, CALM } from './prefs.js?v=1.7.0';
+import { createPost } from './post.js?v=1.7.0';
+import * as CFG from './config.js?v=1.7.0';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -51,13 +51,16 @@ const post = (() => {
   if (new URLSearchParams(location.search).get('post') === '0') return null;   // 调试/验收可关
   try {
     const p = createPost(renderer, {
+      high: !LITE && !(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches),
       tone: {
-        exposure: 0.98,
-        bloom: LITE ? 0 : 0.22,
-        saturation: 1.05,
-        contrast: 1.08,
-        vignette: 0.24,
+        exposure: 1.0,
+        bloom: LITE ? 0 : 0.28,
+        saturation: 1.08,
+        contrast: 1.1,
+        vignette: 0.28,
         grain: LITE ? 0 : 0.008,
+        ao: 0.85,
+        edge: 0.4,
       },
     });
     renderer.toneMapping = THREE.NoToneMapping;   // 色调映射挪到合成 pass 里做
@@ -1293,7 +1296,7 @@ addEventListener('resize', () => {
   renderer.setPixelRatio(LITE ? 1 : Math.min(2, devicePixelRatio || 1));
   renderer.setSize(innerWidth, innerHeight);
   // 关掉阴影的档位没有阴影贴图要换：不调 world.resize，省掉一次 mapSize 变更与纹理释放
-  if (!LITE) world.resize(innerWidth < 760 ? 1024 : 2048);
+  if (!LITE) world.resize(innerWidth < 760 ? 1024 : innerWidth < 1100 ? 2048 : 4096);
   post?.resize(renderer.domElement.width, renderer.domElement.height);
 });
 
