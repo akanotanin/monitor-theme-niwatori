@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.7.0';
-import { createWeather } from './weather.js?v=1.7.0';
+import { resolveSeason } from './season.js?v=1.8.0';
+import { createWeather } from './weather.js?v=1.8.0';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -3025,6 +3025,44 @@ export function buildScene(renderer, opts = {}) {
 
   const swayers = [];      // 会随风轻摆的精细植物（models.js 注册；每根各自相位与幅度）
   let tt = 0;
+
+  // 炊烟 / 吊锅蒸汽：两个发射点、共 16 个软贴片 Sprite（纯装饰；calm/lite 不建）
+  const puffs = [];
+  if (!lite && !calm) {
+    const pc = document.createElement('canvas');
+    pc.width = pc.height = 64;
+    const sg = pc.getContext('2d');
+    const grd = sg.createRadialGradient(32, 32, 3, 32, 32, 30);
+    grd.addColorStop(0, 'rgba(255,255,255,0.92)');
+    grd.addColorStop(0.45, 'rgba(255,255,255,0.42)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    sg.fillStyle = grd;
+    sg.fillRect(0, 0, 64, 64);
+    const ptex = new THREE.CanvasTexture(pc);
+    ptex.colorSpace = THREE.SRGBColorSpace;
+    const mkEmitter = (x, y, z, { n, life, rise, size, opacity, color, drift }) => {
+      for (let i = 0; i < n; i++) {
+        const mat = new THREE.SpriteMaterial({
+          map: ptex, color, transparent: true, opacity: 0, depthWrite: false,
+          fog: false, toneMapped: false,
+        });
+        const sp = new THREE.Sprite(mat);
+        sp.renderOrder = 4;
+        scene.add(sp);
+        puffs.push({ sp, mat, x, y, z, phase: i / n, life, rise, size, opacity, drift, seed: i * 1.73 });
+      }
+    };
+    // 邻居农舍烟囱：gabled-farmhouse @ (31,-9) yaw 3.83 scale .85，烟囱局部坐标 (-1.15, 6.23, 0)
+    {
+      const ry = 3.83, rs = 0.85, lx = -1.15 * rs;
+      const dx = lx * Math.cos(ry), dz = -lx * Math.sin(ry);
+      mkEmitter(31 + dx, groundHeight(31, -9) + 6.2 * rs, -9 + dz,
+        { n: 9, life: 7.5, rise: 3.2, size: 0.8, opacity: 0.46, color: 0xe4e0d8, drift: 0.35 });
+    }
+    // 鸡舍旁吊锅煮饲料的白汽（DECOR: cauldron-on-coals @ -14.6,-6.6）
+    mkEmitter(-14.6, groundHeight(-14.6, -6.6) + 1.45, -6.6,
+      { n: 7, life: 3.4, rise: 1.2, size: 0.36, opacity: 0.44, color: 0xf4f3ef, drift: 0.18 });
+  }
   const update = (dt) => {
     // 光照在 day/dusk 之间插值（setLighting 开了过渡时才走）
     if (litT < 1) {
@@ -3083,6 +3121,17 @@ export function buildScene(renderer, opts = {}) {
     for (const s of swayers) {                 // 树木 / 向日葵 / 南瓜：根部不动，树冠轻轻摆
       s.g.rotation.z = Math.sin(tt * 0.9 + s.ph) * s.amp;
       s.g.rotation.x = Math.cos(tt * 0.72 + s.ph * 1.31) * s.amp * 0.55;
+    }
+    for (const p of puffs) {                   // 炊烟：上升 + 左右轻飘 + 渐大渐淡
+      const u = ((tt / p.life + p.phase) % 1);
+      p.sp.position.set(
+        p.x + Math.sin(tt * 0.8 + p.seed) * p.drift * u,
+        p.y + u * p.rise,
+        p.z + Math.cos(tt * 0.6 + p.seed) * p.drift * u,
+      );
+      const sc = p.size * (0.35 + u * 1.9);
+      p.sp.scale.set(sc, sc, 1);
+      p.mat.opacity = Math.sin(Math.PI * Math.min(1, u * 1.05)) * p.opacity * (1 - u * 0.45);
     }
     if (far.hub) far.hub.rotation.z += dt * 0.45;
     wheelGroup.rotation.z -= dt * 0.32;

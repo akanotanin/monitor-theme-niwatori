@@ -3,6 +3,7 @@
 // 几何比例、配色、动画曲线对齐参考站观感；名牌内容为本项目的探针数据（不含主机名/IP）。
 
 import * as THREE from 'three';
+import { addBlobShadow } from './blob-shadow.js?v=1.8.0';
 
 // 5 套写实羽色：白羽 / 黄褐 / 乌骨 / 油鸡金 / 麻鸡
 export const PALETTES = [
@@ -135,6 +136,7 @@ export class Chicken {
     this.group.scale.setScalar(scale);
     this.scaleApplied = 1;          // 体型随负载缩放：记住上一次下发的倍率（避免每帧 setScalar）
     this.buildBody();
+    addBlobShadow(this.group, 0.86, 0.66, 0.016);
     // 不可见的碰撞球：射线点选与手机加大点击范围都靠它
     this.hit = new THREE.Mesh(
       g('hit', () => new THREE.SphereGeometry(0.78, 10, 8)),
