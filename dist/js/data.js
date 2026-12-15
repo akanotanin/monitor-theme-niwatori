@@ -2,9 +2,9 @@
 // 默认后端是 monitor hub；config.js 的 SOURCE === 'komari' 时字段映射走 js/komari.js（Komari
 // 的公开 API 与 monitor 不同，但映射后聚合/暴躁鸡/详情图都不用改）。
 // 页面路径形如 /chicken/，同源反代把 /chicken/api/* 转到后端的 /api/*（见 nginx 站点块）。
-import * as CFG from './config.js?v=1.6.0';
-import * as Komari from './komari.js?v=1.6.0';
-import * as Nezha from './nezha.js?v=1.6.0';
+import * as CFG from './config.js?v=1.6.1';
+import * as Komari from './komari.js?v=1.6.1';
+import * as Nezha from './nezha.js?v=1.6.1';
 
 // index.html 直开（file:// 或 /themes/x/dist/）也要落到它所在的目录，不是 index.html/api/
 const API = new URL('./api/', document.baseURI.replace(/[^/]*$/, '')).href;
@@ -37,13 +37,15 @@ export const CONF = {
 
 const now = () => Date.now() / 1000;
 
-export function fmtBytes(v, digits = 1) {
+export function fmtBytes(v, digits = 1, base = 1024) {
   // 注意 `isFinite(null)` 是 true（全局 isFinite 会先转数字）—— 必须显式挡 null，
   // 否则缺字段的指标会打印成「0 B」而不是「—」（2026-11-03 复审）。
+  // base：流量按 hub 的 traffic_base 换算（1000 / 1024），其余调用默认 1024。
   if (v == null || !isFinite(v)) return '—';
+  const b = Number(base) > 0 ? Number(base) : 1024;
   const u = ['B', 'KB', 'MB', 'GB', 'TB'];
   let i = 0, x = Math.abs(v);
-  while (x >= 1024 && i < u.length - 1) { x /= 1024; i++; }
+  while (x >= b && i < u.length - 1) { x /= b; i++; }
   return `${i === 0 ? Math.round(x) : x.toFixed(digits)} ${u[i]}`;
 }
 export function fmtRate(v) { return `${fmtBytes(v, 1)}/s`; }

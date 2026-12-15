@@ -18,7 +18,7 @@
 | 页面 | 内容 |
 | --- | --- |
 | 🐔 农场 | 每台机器一只鸡：国旗、CPU / 内存、网速、磁盘、负载、在线时长、机型；离线与无数据的沉底 |
-| 🖥 探针列表 | `Tab` 或顶栏 🖥：1000px 悬浮层，资源条 + 三网延迟 / 丢包 + 今日流量；点卡片进 1160px 详情 |
+| 🖥 探针列表 | `Tab` 或顶栏 🖥：1000px 悬浮层，资源条（CPU / 内存 / 磁盘 / 流量）+ 三网延迟 / 丢包 + 今日流量；点卡片进 1160px 详情 |
 | 📈 详情 | 资源与延迟折线、可缩放的时间量程、节点信息；`Esc` 回列表 |
 | 🎮 玩法 | 大白鹅、看门狗、暴躁鸡（CPU / 内存超阈值）、啄击 / 扇翅、啄倒榜；纯单机 |
 | 🎬 首屏 | 像素动画里的鸡舍按**真实模型下载进度**一层层搭起来，100% 才揭幕；点画布上的小鸡它会跳一下 |
@@ -31,7 +31,7 @@
 需要 **Monitor hub 1.5.2+**（`/api/me`、`/api/nodes`、`/api/nodes/{id}/metrics`、
 `/api/themes/<short>/config` 与 SPA 回退都在这个版本里）。
 
-1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.6.0.tar.gz`
+1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.6.1.tar.gz`
 2. 后台 → 主题 → 上传 tar.gz
 3. 可选设置：网站鸡、大白鹅 / 看门狗数量、暴躁鸡阈值、季节（默认秋，可改自动 / 春 / 夏 / 秋 / 冬）、光照（白天 / 黄昏 / 自动）、音效
 

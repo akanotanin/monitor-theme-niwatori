@@ -304,7 +304,7 @@ body.touch #me{bottom:calc(154px + env(safe-area-inset-bottom))}
   grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}
 #plist .sheet > .note{padding:0 16px 12px}   /* 只给页脚那条；detail/空态里的 .note 不要额外缩进 */
 
-/* 节点卡片：名字 / 状态 / CPU·内存·磁盘 / 网速 / 今日流量 / 延迟 / 在线时长 */
+/* 节点卡片：名字 / 状态 / CPU·内存·磁盘·流量 / 网速 / 今日流量 / 延迟 / 在线时长 */
 .pcard{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;min-width:0;
   border:1px solid rgba(207,232,176,.14);background:rgba(255,255,255,.045);color:var(--cream);
   font:inherit;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
@@ -324,6 +324,9 @@ body.touch #me{bottom:calc(154px + env(safe-area-inset-bottom))}
 .pbar .track{display:block;height:6px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden}
 .pbar .fill{display:block;height:100%;border-radius:999px;background:var(--ok)}
 .pbar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums;color:#e8e0c8}
+/* 流量条：右侧放「本月已用 / 套餐上限」，数值较长，改成自适应宽度 */
+.pbar.pflow{grid-template-columns:34px 1fr auto}
+.pflow em{font-size:10.5px;white-space:nowrap}
 .pfoot{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--sub);
   font-variant-numeric:tabular-nums}
 .pfoot .hi{color:var(--accent)}

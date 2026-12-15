@@ -1,20 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.6.0';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.6.0';
-import { Chicken } from './chicken.js?v=1.6.0';
-import { Npc } from './npc.js?v=1.6.0';
-import { Goose, GOOSE } from './goose.js?v=1.6.0';
-import { Dog, DOG } from './dog.js?v=1.6.0';
-import { Hud } from './hud.js?v=1.6.0';
-import { Net } from './net.js?v=1.6.0';
-import { SoloFarm } from './solo.js?v=1.6.0';
-import { Feathers, Dust } from './feathers.js?v=1.6.0';
-import { Sfx } from './sfx.js?v=1.6.0';
-import { decorate } from './models.js?v=1.6.0';
-import { LITE, CALM } from './prefs.js?v=1.6.0';
-import { createPost } from './post.js?v=1.6.0';
-import * as CFG from './config.js?v=1.6.0';
+import { Farm, CONF } from './data.js?v=1.6.1';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.6.1';
+import { Chicken } from './chicken.js?v=1.6.1';
+import { Npc } from './npc.js?v=1.6.1';
+import { Goose, GOOSE } from './goose.js?v=1.6.1';
+import { Dog, DOG } from './dog.js?v=1.6.1';
+import { Hud } from './hud.js?v=1.6.1';
+import { Net } from './net.js?v=1.6.1';
+import { SoloFarm } from './solo.js?v=1.6.1';
+import { Feathers, Dust } from './feathers.js?v=1.6.1';
+import { Sfx } from './sfx.js?v=1.6.1';
+import { decorate } from './models.js?v=1.6.1';
+import { LITE, CALM } from './prefs.js?v=1.6.1';
+import { createPost } from './post.js?v=1.6.1';
+import * as CFG from './config.js?v=1.6.1';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -1041,17 +1041,14 @@ function updatePlates(dt) {
   for (const npc of npcs.values()) {
     const ch = npc.chicken;
     if (!ch || !ch.sprite) continue;
-    _plateList.push({ s: ch.sprite, d: camera.position.distanceTo(ch.group.position), ch });
+    _plateList.push({ s: ch.sprite, d: camera.position.distanceTo(ch.group.position) });
   }
   if (playerChicken && playerChicken.sprite) _plateList.push({ s: playerChicken.sprite, d: -1 });
   _plateList.sort((a, b) => a.d - b.d);
   const K = isTouch ? 3 : 5;          // 只留最近几张，桌面 5 / 手机 3
   const ease = Math.min(1, dt * 9);
   for (let i = 0; i < _plateList.length; i++) {
-    const { s, d, ch } = _plateList[i];
-    // 名牌两段式：默认只显示紧凑牌（国旗+名字+双环），走近（<4m）才展开整张数据牌；
-    // 4.4/3.8 两档做迟滞，避免站在阈值上反复重画 canvas。
-    if (ch && ch.setCompact) ch.setCompact(ch.compact ? d > 3.8 : d > 4.4);
+    const { s, d } = _plateList[i];
     const far = d < 0 ? 1 : d <= 24 ? 1 : d >= 38 ? 0 : 1 - (d - 24) / 14;
     const near = d < 0 ? 1 : Math.max(0, Math.min(1, (d - 2.2) / 1.6));
     const rank = d < 0 || i < K ? 1 : 0;

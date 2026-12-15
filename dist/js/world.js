@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.6.0';
-import { createWeather } from './weather.js?v=1.6.0';
+import { resolveSeason } from './season.js?v=1.6.1';
+import { createWeather } from './weather.js?v=1.6.1';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -371,7 +371,7 @@ const MAT = {
   wallFar: new THREE.MeshLambertMaterial({ color: 0xe8e0cc }),
   roofFar: new THREE.MeshLambertMaterial({ color: 0x8a4a3f }),
   silo: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
-  cloud: new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, fog: false }),
+  cloud: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8899aa, emissiveIntensity: 0.12, fog: false }),
   apple: new THREE.MeshLambertMaterial({ color: 0xc23b2e }),
   wheat: new THREE.MeshLambertMaterial({ color: 0xd9bf6a }),
   pumpkin: new THREE.MeshLambertMaterial({ color: 0xd97a2a, flatShading: true }),
@@ -1253,15 +1253,15 @@ const SEASON_TINT = {
 const SEASON_DUSK_TINT = {
   spring: {
     sky: [0x45538a, 0xa87fa6, 0xf7c6b6], fog: 0xe2c5bf,
-    sun: 0xffb98c, sunI: 1.85, hemiSky: 0xf0d2d4, hemiGround: 0x6d5858, glow: 0xffa773, cloud: 0xffd0bd,
+    sun: 0xffb98c, sunI: 1.85, hemiSky: 0xf0d2d4, hemiGround: 0x6d5858, glow: 0xffa773,
   },
   summer: {
     sky: [0x2f3f7a, 0x99557f, 0xffb27a], fog: 0xdfb29c,
-    sun: 0xffa268, sunI: 1.9, hemiSky: 0xf3bda9, hemiGround: 0x68504a, glow: 0xff9552, cloud: 0xffc19b,
+    sun: 0xffa268, sunI: 1.9, hemiSky: 0xf3bda9, hemiGround: 0x68504a, glow: 0xff9552,
   },
   winter: {
     sky: [0x364a76, 0x988493, 0xebb9b0], fog: 0xd6bbbd,
-    sun: 0xffc79c, sunI: 1.72, hemiSky: 0xd2cde0, hemiGround: 0x63606f, glow: 0xffb07a, cloud: 0xf5c9b8,
+    sun: 0xffc79c, sunI: 1.72, hemiSky: 0xd2cde0, hemiGround: 0x63606f, glow: 0xffb07a,
     ground: 0xf0eaee,
   },
 };
@@ -1340,34 +1340,6 @@ function buildSky(scene) {
   return sky;
 }
 
-// 云的自发光顶点渐变：顶亮底暗、朝上面略亮 —— 用 MeshBasic + 顶点色替代受光 Lambert，
-// 既保留低模棱角，又不会被太阳照出一圈灰岩面（见 MAT.cloud）。
-function bakeCloudShade(mesh) {
-  const geo = mesh.geometry;
-  const pos = geo?.attributes?.position;
-  if (!pos) return;
-  const nor = geo.attributes.normal;
-  let minY = Infinity, maxY = -Infinity;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-  }
-  const span = Math.max(1e-4, maxY - minY);
-  const top = new THREE.Color(0xfffdf7), bot = new THREE.Color(0xd0dcec);
-  const col = new Float32Array(pos.count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const t = Math.max(0, Math.min(1, (pos.getY(i) - minY) / span));
-    const s = t * t * (3 - 2 * t);
-    c.copy(bot).lerp(top, s);
-    const ny = nor ? Math.max(-1, Math.min(1, nor.getY(i))) : 0;
-    c.multiplyScalar(1 + ny * 0.06);
-    col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-}
-
 // 云：低模二十面体簇（用户明确要求保留这一版 —— 比 billboard 贴片更有"低模农场"的味道）。
 // v1.4.4：底部加大压扁的底团、顶部补小团，轮廓松散一点，不再是一排等大的球。
 function buildClouds(scene, rand) {
@@ -1385,14 +1357,13 @@ function buildClouds(scene, rand) {
     }
     puff(d, (rand() - 0.5) * 1.8, 1.3 + rand() * 0.8, (rand() - 0.5) * 1.2, 1.5 + rand() * 1.3, 0.55);
     const [mesh] = d.build(scene, { cast: false, receive: false });
-    bakeCloudShade(mesh);
-    mesh.scale.setScalar(1.15);
-    const ang = rand() * Math.PI * 2, dist = 76 + rand() * 32;
-    mesh.position.set(Math.cos(ang) * dist, 17 + rand() * 9, Math.sin(ang) * dist);
+    mesh.scale.setScalar(1.5);
+    const ang = rand() * Math.PI * 2, dist = 62 + rand() * 34;
+    mesh.position.set(Math.cos(ang) * dist, 13 + rand() * 9, Math.sin(ang) * dist);
     clouds.push(mesh);
   }
   // 默认视角（朝 -z）前方补两朵：随机环上不一定有云落进初始视野，一抬头就能看到才像"天上有云"
-  for (const [ang, dist, y, sc] of [[3.62, 84, 20, 1.0], [4.35, 98, 23, 0.9]]) {
+  for (const [ang, dist, y, sc] of [[3.62, 74, 16, 1.35], [4.35, 88, 19, 1.15]]) {
     const d = new Deco();
     puff(d, (rand() - 0.5) * 2.0, -0.5, (rand() - 0.5) * 1.4, 4.0 + rand() * 2.2, 0.44);
     for (let j = 0; j < 4; j++) {
@@ -1401,8 +1372,7 @@ function buildClouds(scene, rand) {
     }
     puff(d, (rand() - 0.5) * 1.6, 1.2, 0, 1.5 + rand() * 1.2, 0.5);
     const [mesh] = d.build(scene, { cast: false, receive: false });
-    bakeCloudShade(mesh);
-    mesh.scale.setScalar(1.15 * sc);
+    mesh.scale.setScalar(1.5 * sc);
     mesh.position.set(Math.cos(ang) * dist, y, Math.sin(ang) * dist);
     clouds.push(mesh);
   }
@@ -2741,7 +2711,7 @@ export function buildScene(renderer, opts = {}) {
       ground: new THREE.Color(tint && tint.ground != null ? tint.ground : p.ground),
       shadowI: p.shadowInt,
       glow: new THREE.Color(tint ? tint.glow : p.glow), glowOpacity: p.glowOpacity, glowSize: p.glowSize,
-      cloud: new THREE.Color(mode === 'day' ? (tint ? 0xffffff : p.cloud) : (tint && tint.cloud != null ? tint.cloud : p.cloud)),
+      cloud: new THREE.Color(mode === 'day' ? (tint ? 0xffffff : p.cloud) : p.cloud),
       fireflies: mode === 'dusk' && SEASON === 'summer',
     };
   };
@@ -2789,7 +2759,7 @@ export function buildScene(renderer, opts = {}) {
       glow.material.opacity = s.glowOpacity;
       glow.scale.setScalar(s.glowSize);
     }
-    // 云染色：低模云共用 MAT.cloud（顶点色渐变 × color），黄昏偏暖、白天保持白
+    // 云染色：低模云共用 MAT.cloud，直接改共享材质（黄昏偏暖、白天保持白）
     MAT.cloud.color.copy(s.cloud);
     if (fireflies) fireflies.pts.visible = s.fireflies;
   };

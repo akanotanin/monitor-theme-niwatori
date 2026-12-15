@@ -1,9 +1,9 @@
 // HUD：顶栏、啄倒榜、播报、自身状态、详情抽屉（纯 canvas 画图，不引图表库）
-import { fmtBytes, fmtRate, fmtPct, fmtUptime, fmtAgoSec, seenAgo, shortCpu, CONF } from './data.js?v=1.6.0';
-import { PROBES } from './config.js?v=1.6.0';
+import { fmtBytes, fmtRate, fmtPct, fmtUptime, fmtAgoSec, seenAgo, shortCpu, CONF } from './data.js?v=1.6.1';
+import { PROBES } from './config.js?v=1.6.1';
 // 数值表走 creatures.js 而不是 goose.js / dog.js：那两个模块要建 3D 模型、会拖进 three，
 // 而 HUD（以及无 3D 的列表降级）只需要几个数字。
-import { GOOSE, DOG } from './creatures.js?v=1.6.0';
+import { GOOSE, DOG } from './creatures.js?v=1.6.1';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = ['#63b6ff', '#7ddc6a', '#ffd166', '#ff8f6b', '#c792ea', '#4dd0e1', '#f06292', '#aed581', '#fff176'];
@@ -185,11 +185,13 @@ export class Hud {
       const tier = (v) => (v >= 85 ? 2 : v >= 60 ? 1 : 0);
       const cpuPct = Math.max(0, Math.min(100, Number(m.cpu) || 0));
       const memP = pct(m.mem_used, memTotal), diskP = pct(m.disk_used, diskTotal);
+      const flow = flowInfo(n, live);
       return [n.id, Number(n.sort) || 0, n.online ? 1 : 0, n.metrics ? 1 : 0,
         n.name, n.public_remark, n.country, n.os, n.virt,
         n.cpu_cores, n.cpu_name, n.mem_total, n.disk_total,
         Math.round(cpuPct), memP, diskP,
         tier(cpuPct), tier(memP), tier(diskP),
+        flow ? `${flow.txt}:${flow.width}:${flow.tip}` : '',
         rate(m.net_rx), rate(m.net_tx),
         m.uptime != null && isFinite(m.uptime) ? fmtUptime(m.uptime) : '-',
         // ★ 今日流量也必须按**显示精度**取整：卡片走 fmtBytes(v,1)，而这里以前塞的是原始浮点，
@@ -1022,7 +1024,7 @@ function escapeHtml(s) {
 
 // ---------------- 探针列表的节点卡片 ----------------
 // 列的是「hub 里加进监控的每一台服务器」，字段全部来自 /api/nodes 的公开视图：
-// 名字/国旗/系统/虚拟化/核数 + CPU·内存·磁盘 + 实时网速 + 今日流量 + 三网延迟/丢包 + 延迟 + 在线时长 + 公开备注。
+// 名字/国旗/系统/虚拟化/核数 + CPU·内存·磁盘·流量 + 实时网速 + 今日流量 + 三网延迟/丢包 + 延迟 + 在线时长 + 公开备注。
 // 主机名/IP/探测目标一律不在这里出现（和详情抽屉同一条隐私口径）。
 
 /** 三网探测：**一个运营商一格**。
@@ -1105,6 +1107,27 @@ function fmtLoss(l) {
   return `${Number.isInteger(l) ? l : l.toFixed(1)}%`;
 }
 
+/** 卡片「流量」行：本月已用 / 套餐上限（按 hub 的 traffic_base 换算）。
+ *  本月用量优先用 month_used，缺了才退回 month_rx + month_tx；没有月流量字段的站点
+ *  （Komari / Nezha）整行隐身。签名与渲染共用这里算出的显示字符串，避免每轮无谓重建。 */
+function flowInfo(n, live) {
+  const m = n.metrics || {};
+  const isNum = (v) => typeof v === 'number' && isFinite(v) && v >= 0;
+  let used = isNum(n.month_used) ? n.month_used : (isNum(m.month_used) ? m.month_used : null);
+  if (used == null && isNum(n.month_rx) && isNum(n.month_tx)) used = n.month_rx + n.month_tx;
+  const base = Number(n.traffic_base) > 0 ? Number(n.traffic_base) : 1024;
+  const limit = isNum(n.traffic_limit) && n.traffic_limit > 0 ? n.traffic_limit : 0;
+  if (used == null && !limit) return null;
+  const rawPct = (limit && used != null) ? used / limit * 100 : null;
+  const pct = rawPct == null ? 0 : Math.max(0, Math.min(100, rawPct));
+  const fb = (v) => (v == null ? '—' : fmtBytes(v, 1, base));
+  const txt = (!live || used == null) ? '—' : (fb(used) + (limit ? ' / ' + fb(limit) : ''));
+  const tip = '本月流量' + (used != null ? ' ' + fb(used) : '') + (limit ? ' / ' + fb(limit) : '')
+    + (rawPct != null ? `（${Math.round(rawPct)}%）` : '')
+    + ` · 今日 ↓${fmtBytes(n.day_rx)} ↑${fmtBytes(n.day_tx)}`;
+  return { pct, txt, tip, width: (live && pct > 0 ? Math.max(2, pct) : 0).toFixed(1) };
+}
+
 function probeCard(n, net, cells = []) {
   const m = n.metrics || {};
   const live = n.online && !!n.metrics;          // 离线 / 还没上报过指标 → 数值栏一律给「—」，别显示成 0%
@@ -1132,6 +1155,12 @@ function probeCard(n, net, cells = []) {
   const bar = (label, pct) => `<span class="pbar"><span>${label}</span>`
     + `<span class="track"><i class="fill" style="width:${live ? pct.toFixed(0) : 0}%;background:${pctColor(pct)}"></i></span>`
     + `<em>${live ? `${Math.round(pct)}%` : '—'}</em></span>`;
+  const flow = flowInfo(n, live);
+  const flowBar = flow
+    ? `<span class="pbar pflow" title="${escapeHtml(flow.tip)}"><span>流量</span>`
+      + `<span class="track"><i class="fill" style="width:${flow.width}%;background:${pctColor(flow.pct)}"></i></span>`
+      + `<em>${escapeHtml(flow.txt)}</em></span>`
+    : '';
 
   return `<button class="pcard${n.online ? '' : ' off'}" type="button" data-id="${Number(n.id)}" `
     + `title="点开 ${escapeHtml(String(n.name || ''))} 的详情${escapeHtml(uptimeTitle)}">`
@@ -1141,6 +1170,7 @@ function probeCard(n, net, cells = []) {
     + bar('CPU', Math.max(0, Math.min(100, Number(m.cpu) || 0)))
     + bar('内存', memP)
     + bar('磁盘', diskP)
+    + flowBar
     // 网络信息收成一块：第一排网速 + 今日流量，第二排三网延迟/丢包（或没有三网任务时兜底平均延迟）
     + `<span class="pnetbox">`
     + `<span class="pfoot pio"><span class="prate">↓ ${rate(m.net_rx)} ↑ ${rate(m.net_tx)}</span>`
