@@ -1,20 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.10.2';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.10.2';
-import { Chicken } from './chicken.js?v=1.10.2';
-import { Npc } from './npc.js?v=1.10.2';
-import { Goose, GOOSE } from './goose.js?v=1.10.2';
-import { Dog, DOG } from './dog.js?v=1.10.2';
-import { Hud } from './hud.js?v=1.10.2';
-import { Net } from './net.js?v=1.10.2';
-import { SoloFarm } from './solo.js?v=1.10.2';
-import { Feathers, Dust } from './feathers.js?v=1.10.2';
-import { Sfx } from './sfx.js?v=1.10.2';
-import { decorate } from './models.js?v=1.10.2';
-import { LITE, CALM } from './prefs.js?v=1.10.2';
-import { createPost } from './post.js?v=1.10.2';
-import * as CFG from './config.js?v=1.10.2';
+import { Farm, CONF } from './data.js?v=1.10.3';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.10.3';
+import { Chicken } from './chicken.js?v=1.10.3';
+import { Npc } from './npc.js?v=1.10.3';
+import { Goose, GOOSE } from './goose.js?v=1.10.3';
+import { Dog, DOG } from './dog.js?v=1.10.3';
+import { Hud } from './hud.js?v=1.10.3';
+import { Net } from './net.js?v=1.10.3';
+import { SoloFarm } from './solo.js?v=1.10.3';
+import { Feathers, Dust } from './feathers.js?v=1.10.3';
+import { Sfx } from './sfx.js?v=1.10.3';
+import { decorate } from './models.js?v=1.10.3';
+import { LITE, CALM } from './prefs.js?v=1.10.3';
+import { createPost } from './post.js?v=1.10.3';
+import * as CFG from './config.js?v=1.10.3';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -1038,7 +1038,7 @@ function separateEntities() {
 
 // 名牌管理：按到相机的距离排序，只让最近 K 张显示（玩家自己的永远显示），
 // 远/近都做淡出，切换时用 dt 平滑。再加上**屏幕空间避让**：候选名牌若在屏幕上
-// 与已选中的名牌重叠（留 6px 间隙）或中心已经出画，就让出名额 —— 名额会顺延给
+// 与已选中的名牌重叠（留 6px 间隙）或整张名牌出画（贴边半截），就让出名额 —— 名额会顺延给
 // 下一张看得见的鸡，鸡群扎堆时不会互相盖住叠成一面墙。
 // ⚠ 必须在相机 set/lookAt 之后再调（见 tickBody 里的调用点），本函数里用当前机位做投影。
 const _plateList = [];
@@ -1102,8 +1102,9 @@ function updatePlates(dt) {
       if (r) _plateChosen.push(r);
     } else if (chosen < K && far > 0) {
       const r = plateScreenRect(s, W, H, tanHalf);
-      // 中心出画的名牌不值得占名额；和已选中的名牌（含间隙）重叠也让位
-      if (r && r.cx >= 0 && r.cx <= W && r.cy >= 0 && r.cy <= H
+      // 整张名牌都要在屏内（以前只要求中心在屏内 —— 贴边时卡片的半张会被屏幕边界切掉，
+      // 1024×600 实机截图里就出现过左缘半截名牌）；和已选中的名牌（含间隙）重叠也让位
+      if (r && r.x0 >= 0 && r.x1 <= W && r.y0 >= 0 && r.y1 <= H
         && !plateHits(r, _plateChosen, _plateChosen.length)) {
         rank = 1;
         chosen++;

@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason, resolveXmas } from './season.js?v=1.10.2';
-import { createWeather } from './weather.js?v=1.10.2';
+import { resolveSeason, resolveXmas } from './season.js?v=1.10.3';
+import { createWeather } from './weather.js?v=1.10.3';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;

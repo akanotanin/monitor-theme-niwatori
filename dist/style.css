@@ -371,3 +371,40 @@ body.touch #me{bottom:calc(154px + env(safe-area-inset-bottom))}
   #plist-admin{padding:3px 7px}
   #plist h3{flex:1 1 auto}
 }
+
+/* ---------- 实机回归修正（1.10.3） ---------- */
+
+/* ① 中窄桌面（701–1320px，如 1024×600 / 1280×720）：底部居中的操作提示条会和左下自身卡片、
+   右下署名压在一起（1024×600 实测重叠 143×32px）→ 把提示条抬到自身卡片上方 */
+@media (min-width: 701px) and (max-width: 1320px) {
+  #hint { bottom: calc(104px + env(safe-area-inset-bottom)); }
+}
+
+/* ② 极窄手机（≤374px）：右侧动作键（啄/跳/跑）会压到左下摇杆（320px 实测重叠 3952px²、
+   360px 912px²）→ 收小按钮和间距，保证两者之间留缝 */
+@media (max-width: 374px) {
+  #tbtns { gap: 6px; right: 10px; }
+  #tbtns button { width: 54px; height: 54px; font-size: 14px; }
+  #tbtns #t-peck { width: 66px; height: 66px; font-size: 16px; }
+}
+@media (max-width: 344px) {
+  #tbtns { gap: 4px; right: 8px; }
+  #tbtns button { width: 48px; height: 48px; font-size: 13px; }
+  #tbtns #t-peck { width: 58px; height: 58px; font-size: 15px; }
+  /* 320px：顶栏「探针鸡 在线 5 / 7 鸡」差 4px 出省略号 → 收内边距、放宽 2vw */
+  #topbar { max-width: 48vw; padding: 6px 8px; }
+}
+
+/* ③ 触屏热区：图标/文字按钮原尺寸只有 16–30px 高，手指点不稳 → 透明 ::after 撑到 ~40px，
+   不改外观；相邻按钮的扩展量刻意错开，避免热区互相压住 */
+@media (pointer: coarse) {
+  #tools button, #tools a, #board h3 button, #plist-close, #plist-back, #plist-admin,
+  #dtabs .tab, #ranges .rng { position: relative; }
+  #tools button::after, #tools a::after { content: ""; position: absolute; inset: -7px; }
+  #board h3 button::after { content: ""; position: absolute; inset: -8px -6px; }
+  #plist-back::after { content: ""; position: absolute; inset: -7px; }
+  #plist-close::after { content: ""; position: absolute; inset: -7px -6px; }
+  #plist-admin::after { content: ""; position: absolute; inset: -9px 0; }
+  #dtabs .tab::after { content: ""; position: absolute; inset: -5px -2px; }
+  #ranges .rng::after { content: ""; position: absolute; inset: -4px -2px; }
+}

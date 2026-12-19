@@ -94,6 +94,9 @@ async function openPage(path, { width = 1440, height = 900, dpr = 1 } = {}, base
   await s.send('Log.enable');
   await s.send('Network.enable');
   await s.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile: width < 600 });
+  // 窄屏还必须是**真触屏**（pointer: coarse）：只设 mobile:true 时 body 不带 .touch、提示条还是键鼠版、
+  // 摇杆/动作键也不出现 —— 那样测的只是「被压窄的桌面页」，不是手机界面。
+  if (width < 600) await s.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   await s.send('Page.navigate', { url: base + path });
   await s.waitFor('document.readyState === "complete"', 20000);
   return { s, ws, target, problems };
@@ -212,6 +215,23 @@ async function record(name, path, opts, checks) {
         });
         return +best.toFixed(2);
       })(),
+      // HUD / 触屏控件实时盒子：用来卡宽度相关的重叠回归（1.10.3：窄桌面底部提示条压左下卡片、
+      // 极窄手机动作键压摇杆；移动端还得确实是 .touch + 摇杆/动作键都露出）
+      hud: (() => {
+        const vis = (id) => {
+          const e = document.getElementById(id);
+          if (!e) return null;
+          const cs = getComputedStyle(e);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 ? [r.left, r.top, r.right, r.bottom].map((n) => Math.round(n)) : null;
+        };
+        return {
+          touch: document.body.classList.contains('touch'),
+          topbar: vis('topbar'), board: vis('board'), me: vis('me'), hint: vis('hint'),
+          footer: vis('theme-footer'), stick: vis('stick'), tbtns: vis('tbtns'),
+        };
+      })(),
       // 名牌避让（1.9.1 起）：可见名牌的屏幕矩形两两不许重叠（1px 容差），张数 ≤ K+1
       plates: (() => {
         const cam = p.camera;
@@ -235,15 +255,17 @@ async function record(name, path, opts, checks) {
         };
         add(p.playerChicken && p.playerChicken.sprite);
         for (const n of p.npcs.values()) add(n.chicken && n.chicken.sprite);
-        let overlaps = 0;
+        let overlaps = 0, clipped = 0;
         for (let i = 0; i < rs.length; i++) {
+          // 贴边被屏幕切掉半截的名牌也算缺陷（1.10.3：整张名牌都必须留在屏内才给名额）
+          if (rs[i].x0 < -1 || rs[i].x1 > W + 1 || rs[i].y0 < -1 || rs[i].y1 > H + 1) clipped++;
           for (let j = i + 1; j < rs.length; j++) {
             const a = rs[i], b = rs[j];
             if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1
               && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1) overlaps++;
           }
         }
-        return { visible: rs.length, overlaps, offscreen: rs.filter((r) => r.cx < 0 || r.cx > W || r.cy < 0 || r.cy > H).length };
+        return { visible: rs.length, overlaps, clipped, offscreen: rs.filter((r) => r.cx < 0 || r.cx > W || r.cy < 0 || r.cy > H).length };
       })(),
     };
   })()`) : { error: 'theme never initialised' };
@@ -269,6 +291,9 @@ async function main() {
   const snowWinter = await record('snow-winter', '/?season=winter&xmas=0&light=day', { width: 1440, height: 900, wait: 1600, waitModels: true });
   const xmasOff = await record('xmas-off', '/?season=winter&xmas=0&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
   const xmasSpring = await record('xmas-spring', '/?season=spring&xmas=1&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
+  // 布局回归：1024×600 笔记本（提示条压左下卡片 / 署名）与 320×568 老手机（动作键压摇杆）
+  const layout1024 = await record('layout-1024', '/?season=winter&xmas=1&light=day', { width: 1024, height: 600, wait: 1500 });
+  const layout320 = await record('layout-320', '/?season=winter&xmas=1&light=day', { width: 320, height: 568, dpr: 2, wait: 1500 });
 
   // Tab 在农场 ⇄ 列表之间切地址
   {
@@ -337,6 +362,22 @@ async function main() {
 
   const threeNet = (r) => Array.isArray(r.net) && r.net.length > 0
     && r.net.every((row) => Array.isArray(row) && row.join('/') === '电信/联通/移动');
+  // 两个屏幕矩形是否重叠（都取 [x0,y0,x1,y1]；任一方不存在/隐藏算不重叠）
+  const area = (a, b) => {
+    if (!a || !b) return 0;
+    const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+    const h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    return w > 1 && h > 1 ? Math.round(w * h) : 0;
+  };
+  const noHudHit = (r) => {
+    const h = r && r.hud;
+    if (!h) return false;
+    return area(h.topbar, h.board) === 0
+      && area(h.me, h.hint) === 0 && area(h.me, h.footer) === 0
+      && area(h.me, h.stick) === 0 && area(h.me, h.tbtns) === 0
+      && area(h.stick, h.tbtns) === 0
+      && area(h.hint, h.footer) === 0 && area(h.hint, h.me) === 0;
+  };
 
   // 控制台异常 / 例外 / HTTP>=400 以前只写进 report.json，**不参与最终判定** ——
   // 任意 .glb、国旗 404，只要主题还能初始化，ok 仍是 true（坏资产能发布，审查 M13）。
@@ -358,7 +399,7 @@ async function main() {
 
   const report = {
     base: BASE,
-    farm, farmDay, nodes, detail, mobile, nodesMobile, xmasOn, xmasOff, xmasSpring, snowWinter, privateSite,
+    farm, farmDay, nodes, detail, mobile, nodesMobile, xmasOn, xmasOff, xmasSpring, snowWinter, layout1024, layout320, privateSite,
     checks: results,
     errors: noise,
     ok: results.every((r) => r.ok !== false)
@@ -376,14 +417,20 @@ async function main() {
       // 果园木梯：顶端必须插进苹果树冠（<=0.25m），0/-1 表示树没加载到或没暴露 tip
       && farm.ladderGap !== null && farm.ladderGap >= 0 && farm.ladderGap <= 0.25
       // 名牌：桌面最多 K(5)+玩家 = 6 张；可见名牌在屏幕上两两不重叠（1.9.1 屏幕空间避让）
-      && farm.plates && farm.plates.overlaps === 0 && farm.plates.visible <= 6
-      && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.visible <= 6
-      && mobile.plates && mobile.plates.overlaps === 0 && mobile.plates.visible <= 6
+      && farm.plates && farm.plates.overlaps === 0 && farm.plates.clipped === 0 && farm.plates.visible <= 6 && farm.plates.visible >= 1
+      && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.clipped === 0 && farmDay.plates.visible <= 6
+      && mobile.plates && mobile.plates.overlaps === 0 && mobile.plates.clipped === 0 && mobile.plates.visible <= 6
       // 三网：一格一个运营商（以前三个任务全是电信时这里会是 电信/电信/电信）
       // 冬季雪盖：每棵会摆的树/松树都得有自己的局部雪盖（全成了静止全局雪层就会被摆动的叶子穿出）
       && snowWinter.snow.sway > 0 && snowWinter.snow.local === snowWinter.snow.sway && snowWinter.snow.global >= 1
       // 非冬季不该有雪盖
       && xmasSpring.snow.local === 0 && xmasSpring.snow.global === 0
+      // 触屏手机：确实是 .touch（pointer: coarse）+ 摇杆/动作键都露出 + 提示条不显示，且互不压住
+      && mobile.hud && mobile.hud.touch === true && !!mobile.hud.stick && !!mobile.hud.tbtns && mobile.hud.hint === null
+      && noHudHit(mobile)
+      // 布局回归：1024×600 提示条抬到左下卡片上方、不压署名；320×568 动作键不压摇杆；顶栏不压榜单
+      && noHudHit(farm) && noHudHit(layout1024) && noHudHit(layout320)
+      && layout320.hud && layout320.hud.touch === true && !!layout320.hud.stick && !!layout320.hud.tbtns
       // 圣诞版冬季：状态 + dataset 标记都要对；只有冬季才开
       && xmasOn.xmas === true && xmasOn.xmasFlag === '1'
       && xmasOff.xmas === false && xmasOff.xmasFlag === '0'
