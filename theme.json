@@ -2,7 +2,7 @@
   "name": "niwatori",
   "short": "niwatori",
   "description": "把 Monitor 的实时监控数据做成一座可玩的 3D 小鸡农场。",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "author": "akanotanin",
   "url": "https://github.com/akanotanin/monitor-theme-niwatori",
   "config": [
@@ -94,6 +94,27 @@
         }
       ],
       "help": "决定草色、地面、作物、秋天的落叶与南瓜、冬天菜园休耕与冷光（只影响观感，不影响数据）。默认「自动」：按访问者浏览器本地月份切换 —— 3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬，每月 1 日 0 点换季。想固定某一季就选春 / 夏 / 秋 / 冬，所有访客都看到同一季；访客也可在网址加 ?season=spring|summer|autumn|winter 临时覆盖。"
+    },
+    {
+      "type": "select",
+      "key": "xmas",
+      "label": "圣诞装饰",
+      "default": "auto",
+      "options": [
+        {
+          "value": "auto",
+          "label": "自动（12 月 1 日–1 月 6 日）"
+        },
+        {
+          "value": "on",
+          "label": "开"
+        },
+        {
+          "value": "off",
+          "label": "关"
+        }
+      ],
+      "help": "冬季里的圣诞版：农场里多一棵挂满彩灯与礼物的圣诞树、主路灯柱之间的彩灯串。只在冬季出现（春 / 夏 / 秋不显示）。「自动」按访客本地日期 12 月 1 日–1 月 6 日开启；想一直挂着就选「开」，不想看就选「关」。访客也可在网址加 ?xmas=1 或 ?xmas=0 临时覆盖。"
     },
     {
       "type": "select",

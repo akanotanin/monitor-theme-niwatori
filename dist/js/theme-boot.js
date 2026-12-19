@@ -22,7 +22,7 @@ let load = null;
 if (typeof document !== 'undefined') {
   try {
     // ★ 用 await import 会等模块图，但它只有一个文件、没有依赖，实际只多一次往返
-    const mod = await import('./loading.js?v=1.9.1');
+    const mod = await import('./loading.js?v=1.10.0');
     load = mod.mount();
   } catch (err) {
     console.warn('[niwatori] 载入动画未启动', err);
@@ -66,6 +66,8 @@ const DEFAULTS = {
   // 默认自动：跟随访客浏览器本地月份（3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬）。
   // 站长若想全站固定某一季，在后台「季节」里选春 / 夏 / 秋 / 冬。
   season: 'auto',
+  // 圣诞装饰：auto = 冬季的 12 月 1 日–1 月 6 日（访客本地日期）；on / off 固定开关。
+  xmas: 'auto',
   sky: 'auto',
   sound: true,
 };
@@ -105,6 +107,8 @@ export function pickSettings(raw) {
     auto: 'auto', spring: 'spring', summer: 'summer', autumn: 'autumn', winter: 'winter',
     自动: 'auto', 春: 'spring', 夏: 'summer', 秋: 'autumn', 冬: 'winter',
   };
+  // 圣诞装饰：auto = 档期（12/1–1/6）；on / off 固定。兼容中文写法。
+  const XMAS = { auto: 'auto', on: 'on', off: 'off', 自动: 'auto', 开: 'on', 关: 'off' };
   // 只认自己表里的键：`{sky:'constructor'}` 这种从原型上取到的函数不能当成设置值
   const pick = (map, v, d) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(map, v) ? map[v] : d);
   return {
@@ -115,6 +119,7 @@ export function pickSettings(raw) {
     hotMem: asNum(s.hotMem, DEFAULTS.hotMem, 1, 100),
     hotMax: asNum(s.hotMax, DEFAULTS.hotMax, 0, 64),
     season: pick(SEASON, s.season, DEFAULTS.season),
+    xmas: pick(XMAS, s.xmas, DEFAULTS.xmas),
     sky: pick(SKY, s.sky, DEFAULTS.sky),
     sound: asBool(s.sound, DEFAULTS.sound),
   };
@@ -237,7 +242,7 @@ async function start() {
 
   // 主题文件在升级瞬间可能还没全部就位（或 CDN 缓存了短暂 404）：
   // 动态 import 重试 3 次；theme-shell 失败不锁农场，避免「农场没启动」整页报错。
-  const V = '1.9.1';
+  const V = '1.10.0';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function load(path, tries = 3) {
     let last;

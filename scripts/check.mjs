@@ -159,6 +159,38 @@ if (manifest) {
   }
   // 默认：自动按访客本地月份换季。站长可在后台固定某一季；这里与 theme.json 的 default 一起改。
   if (field?.default !== 'auto') err(`季节默认值应为 auto（当前 ${field?.default}）`);
+
+  // 圣诞档（resolveXmas / isXmasDate）：只在冬季出现；?xmas=1|0 > 后台「圣诞装饰」> 本地 12/1–1/6。
+  // 判错了不会报错、只会「夏天冒出圣诞树」或「十二月没圣诞树」，把边界日期和优先级钉死。
+  const xd = (m, d) => new Date(2026, m, d, 12);
+  const xcases = [
+    [season.isXmasDate(xd(10, 30)), false, '11 月 30 日不该算圣诞档'],
+    [season.isXmasDate(xd(11, 1)), true, '12 月 1 日应进圣诞档'],
+    [season.isXmasDate(xd(11, 31)), true, '12 月 31 日应在圣诞档'],
+    [season.isXmasDate(xd(0, 6)), true, '1 月 6 日应还在圣诞档'],
+    [season.isXmasDate(xd(0, 7)), false, '1 月 7 日应已出圣诞档'],
+    [season.isXmasDate(xd(6, 15)), false, '7 月不该是圣诞档'],
+    [season.isXmasDate(new Date('nope')), false, '坏 Date 不该开圣诞档'],
+    [season.resolveXmas({ season: 'spring', setting: 'on', now: xd(11, 20) }), false, '圣诞装饰只在冬季生效'],
+    [season.resolveXmas({ season: 'winter', setting: 'auto', now: xd(11, 20) }), true, 'auto 档期内没开'],
+    [season.resolveXmas({ season: 'winter', setting: 'auto', now: xd(5, 20) }), false, 'auto 非档期不该开'],
+    [season.resolveXmas({ season: 'winter', setting: 'off', now: xd(11, 20) }), false, '后台 off 没关掉'],
+    [season.resolveXmas({ season: 'winter', setting: 'on', now: xd(5, 20) }), true, '后台 on 在非档期没开'],
+    [season.resolveXmas({ season: 'winter', setting: 'off', query: '1', now: xd(5, 20) }), true, '?xmas=1 没压过后台 off'],
+    [season.resolveXmas({ season: 'winter', setting: 'on', query: '0', now: xd(11, 20) }), false, '?xmas=0 没压过后台 on'],
+    [season.resolveXmas({ season: 'winter', setting: 'auto', query: 'nope', now: xd(11, 20) }), true, '非法 ?xmas= 没回落设置/档期'],
+    [season.resolveXmas({ season: 'winter', query: 'constructor', now: xd(11, 20) }), true, '原型键 ?xmas= 不该被当真'],
+  ];
+  const xwrong = xcases.filter(([got, exp]) => got !== exp).map(([, , why]) => why);
+  if (xwrong.length) err(`圣诞档判定不对：${xwrong.join('；')}`);
+  else ok('圣诞档：仅冬季；12/1–1/6 自动；?xmas= > 后台设置 > 日期');
+  if (season.XMAS_SETTINGS.join(',') !== 'auto,on,off') {
+    err(`XMAS_SETTINGS 变了：${season.XMAS_SETTINGS.join(',')}`);
+  }
+  const xfield = (manifest?.config || []).find((c) => c && c.key === 'xmas');
+  const xopts = (xfield?.options || []).map((o) => o.value).sort().join(',');
+  if (xopts !== 'auto,off,on') err(`theme.json 的 xmas 选项应为 auto/on/off，实际：${xopts || '（没有这一项）'}`);
+  if (xfield?.default !== 'auto') err(`圣诞装饰默认值应为 auto（当前 ${xfield?.default}）`);
 }
 
 // ---------- 数据源 ----------

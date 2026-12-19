@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.9.1';
-import { createWeather } from './weather.js?v=1.9.1';
+import { resolveSeason, resolveXmas } from './season.js?v=1.10.0';
+import { createWeather } from './weather.js?v=1.10.0';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -375,6 +375,19 @@ const MAT = {
   lamp: new THREE.MeshLambertMaterial({ color: 0xffd27a, emissive: 0xffb347, emissiveIntensity: 0.85 }),
   duckBrown: new THREE.MeshLambertMaterial({ color: 0x9a7a52 }),
   duckGreen: new THREE.MeshLambertMaterial({ color: 0x2f6b4a }),
+  // ---- 圣诞档（冬季 · 12/1–1/6 或 ?xmas=1）----
+  xmasGreen: new THREE.MeshLambertMaterial({ color: 0x2c6a3c, flatShading: true }),
+  xmasGreen2: new THREE.MeshLambertMaterial({ color: 0x38804b, flatShading: true }),
+  xmasRed: new THREE.MeshLambertMaterial({ color: 0xc93a2e, emissive: 0x6a120c, emissiveIntensity: 0.45 }),
+  xmasGold: new THREE.MeshLambertMaterial({ color: 0xe8b53c, emissive: 0x7a5210, emissiveIntensity: 0.35 }),
+  xmasBlue: new THREE.MeshLambertMaterial({ color: 0x2f6fb4, emissive: 0x123a66, emissiveIntensity: 0.3 }),
+  xmasGiftR: new THREE.MeshLambertMaterial({ color: 0xc23b2e }),
+  xmasGiftG: new THREE.MeshLambertMaterial({ color: 0x2f7d4f }),
+  xmasGiftB: new THREE.MeshLambertMaterial({ color: 0x3a66a8 }),
+  xmasRibbon: new THREE.MeshLambertMaterial({ color: 0xf2d27a, emissive: 0x5a4310, emissiveIntensity: 0.25 }),
+  xmasWire: new THREE.MeshLambertMaterial({ color: 0x2b2b2b }),
+  // 树顶星：unlit HDR 暖金（交给 bloom 晕开；post 关闭时 ACES 直出也还是亮金色）
+  xmasStar: new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.65, 0.5), toneMapped: false, side: THREE.DoubleSide }),
 };
 
 // 共用单位几何（用缩放拼尺寸，省内存也省 GC）
@@ -1162,6 +1175,209 @@ function buildWinterExtra(d, rand, lite = false) {
   }
 }
 
+// ---------- 圣诞版冬季 ----------
+// 冬季 + 圣诞档期（12/1–1/6 访客本地日期，或后台固定「开」，或网址 ?xmas=1）时多出来的纯程序化装饰：
+//   · 圣诞树（主路右侧雪地 (2.5,-5.5)）：雪边五层锥、树顶星 + 光晕、彩球、螺旋灯串、树下礼物盒
+//   · 主路三根灯柱之间的两串彩灯（挂线 + 垂下的灯泡）
+// 全部并入 Deco 的合并网格 / 一个顶点色灯泡网格（新增 5~8 次 draw call，不下载任何新资产、不动模型尺寸）；
+// 灯泡颜色在 update 里逐颗轻闪（calm 时静止；lite 档灯数减半、不建地面暖光池）。
+const XMAS_TREE = { x: -5.5, z: -11.5 };
+// 线性 HDR 基准色（白天）/ 黄昏按 lampGlow 再放大（见 update 里的 boost）；别调太白，ACES 会把高值洗成粉白
+const XMAS_BULB_COLORS = [
+  [1.35, 0.2, 0.12],   // 红
+  [1.5, 1.0, 0.22],    // 金
+  [0.25, 1.3, 0.34],   // 绿
+  [0.22, 0.56, 1.5],   // 蓝
+];
+const XMAS_BULB_TINT = XMAS_BULB_COLORS.map(([r, g, b]) => new THREE.Color(r, g, b));
+/** 正八边形的径向轮廓：半径 r 的八棱锥在角度 a 处的表面半径（G.cone8 的平面对准 22.5°+k·45°）。 */
+function octR(r, a) {
+  const seg = Math.PI / 4;
+  const m = ((a % seg) + seg) % seg - seg / 2;
+  return r * 0.9238795325 / Math.cos(m);
+}
+
+function buildXmas(scene, deco, lampHeads, lampFx, { lite = false } = {}) {
+  const tx = XMAS_TREE.x, tz = XMAS_TREE.z, gy = groundHeight(tx, tz);
+  const TS = 1.12;            // 整树缩放：默认镜头在 15~20 m 外看，×1.12 才不显得小
+  // —— 圣诞树 ——
+  // 树根一圈低雪堆（压住树脚 / 礼物盒底；草与花在这里被 buildGrassAndFlowers 的 avoid 清掉）
+  deco.add('white', G.cone8, tx, gy + 0.05 * TS, tz, [0, 0.12, 0], [1.62 * TS, 0.3 * TS, 1.62 * TS]);
+  deco.add('trunk', G.cyl8, tx, gy + 0.38 * TS, tz, null, [0.18 * TS, 0.76 * TS, 0.18 * TS]);
+  const tiers = [
+    [1.05, 1.16, 1.04, 'xmasGreen'],
+    [0.87, 1.06, 1.62, 'xmasGreen2'],
+    [0.69, 0.98, 2.17, 'xmasGreen'],
+    [0.5, 0.88, 2.68, 'xmasGreen2'],
+    [0.32, 0.78, 3.13, 'xmasGreen'],
+  ].map(([r, h, y, mat]) => [r * TS, h * TS, y * TS, mat]);
+  for (let i = 0; i < tiers.length; i++) {
+    const [r, h, y, mat] = tiers[i];
+    const ry = i * 0.42;
+    deco.add(mat, G.cone8, tx, gy + y, tz, [0, ry, 0], [r, h, r]);
+    // 积雪的枝梢：同朝向、比锥底大一圈的矮白锥 —— 露出底部一截雪裙（不是细白线）
+    deco.add('white', G.cone8, tx, gy + y - h / 2 + h * 0.25, tz, [0, ry, 0], [r * 1.16, h * 0.5, r * 1.16]);
+  }
+  const xmasTop = gy + 3.52 * TS;
+  // 彩球：按层挂在锥面外侧（贴住八棱面，不悬空）
+  const baubleKeys = ['xmasRed', 'xmasGold', 'xmasBlue'];
+  for (let i = 0; i < tiers.length; i++) {
+    const [r, h, y] = tiers[i];
+    const ry = i * 0.42;
+    const n = i < 3 ? 3 : 2;
+    for (let j = 0; j < n; j++) {
+      const a = i * 1.7 + j * (Math.PI * 2 / n) + 0.5;
+      const dy = -h * 0.26 + j * 0.07;
+      const rr = octR(r * (0.5 - dy / h), a - ry) * 0.98 + 0.012 * TS;
+      const bs = 0.08 * TS;
+      deco.add(baubleKeys[(i + j) % 3], G.ico, tx + Math.cos(a) * rr, gy + y + dy, tz + Math.sin(a) * rr,
+        [0, a, 0], [bs, bs, bs]);
+    }
+  }
+  // 树顶星（五角星挤出 + 光晕 Sprite）：星的下缘内凹点正好压在树尖上
+  {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      const rr = i % 2 ? 0.135 : 0.32;
+      const px = Math.cos(a) * rr, py = -Math.sin(a) * rr;
+      if (i) sh.lineTo(px, py); else sh.moveTo(px, py);
+    }
+    const starGeo = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false });
+    starGeo.translate(0, 0, -0.035);
+    const star = new THREE.Mesh(starGeo, MAT.xmasStar);
+    star.position.set(tx, xmasTop + 0.152 * TS, tz);
+    star.scale.setScalar(TS);
+    star.rotation.y = 0.12;      // 默认镜头从东南看过来：星面大致朝着镜头
+    star.castShadow = false;
+    scene.add(star);
+    const glowMat = new THREE.SpriteMaterial({
+      map: radialTexture('rgba(255,238,170,1)', 'rgba(255,170,60,0)'),
+      color: 0xffd98a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      opacity: 0.42, fog: false, toneMapped: false,
+    });
+    const glow = new THREE.Sprite(glowMat);
+    glow.position.copy(star.position);
+    glow.scale.set(1.55 * TS, 1.55 * TS, 1);
+    glow.renderOrder = 4;
+    scene.add(glow);
+    lampFx.xmasStarGlowMat = glowMat;
+    lampFx.xmasStar = star;
+  }
+  // —— 礼物盒（树下 + 树前）——
+  const gifts = [
+    [0.92, 0.62, 0.46, 0.4, 'xmasGiftR', 0.4],
+    [-0.55, 0.86, 0.52, 0.34, 'xmasGiftG', -0.3],
+    [0.3, 1.12, 0.34, 0.46, 'xmasGiftB', 0.8],
+    [-1.02, 0.25, 0.4, 0.3, 'xmasGiftR', 0.15],
+    [0.05, -0.85, 0.44, 0.32, 'xmasGiftG', -0.5],
+    [1.25, 0.05, 0.3, 0.26, 'xmasGiftB', 0.9],
+  ];
+  for (const [gx, gz, gw, gh, mat, rot] of gifts) {
+    const ggx = tx + gx * TS, ggz = tz + gz * TS, ggy = groundHeight(ggx, ggz);
+    const w = gw * TS, h = gh * TS;
+    deco.add(mat, G.box, ggx, ggy + h / 2 + 0.02, ggz, [0, rot, 0], [w, h, w]);
+    deco.add('xmasRibbon', G.box, ggx, ggy + h / 2 + 0.02, ggz, [0, rot, 0], [0.085 * TS, h + 0.025, w + 0.025]);
+    deco.add('xmasRibbon', G.box, ggx, ggy + h / 2 + 0.02, ggz, [0, rot, 0], [w + 0.025, h + 0.025, 0.085 * TS]);
+  }
+  // —— 灯泡（顶点色网格：树身螺旋灯串 + 灯柱彩灯串）——
+  const bulbItems = [];        // { geo, pos, scale, color, ci, ph, sp }
+  const pushBulb = (x, y, z, ci, s = 0.05) => {
+    const i = bulbItems.length;
+    bulbItems.push({
+      geo: G.ico, pos: [x, y, z], scale: [s, s, s], color: XMAS_BULB_TINT[ci],
+      ci, ph: (i * 2.399) % 6.283, sp: 1.55 + (i % 5) * 0.27,
+    });
+  };
+  // 树身螺旋：贴着各层枝梢绕 2.35 圈（lite 档减半）。按该高度最外层的八棱锥算表面半径
+  // （octR）：灯泡中心压在面上偏外 1cm，不会悬在锥面外一圈
+  const treeSurfAt = (yy, a) => {
+    let best = null;
+    for (let i = 0; i < tiers.length; i++) {
+      const [r, h, y] = tiers[i];
+      const dy = yy - y;
+      if (Math.abs(dy) <= h / 2) {
+        const rad = r * (0.5 - dy / h);
+        if (!best || rad > best.rad) best = { rad, ry: i * 0.42 };
+      }
+    }
+    return best ? octR(best.rad, a - best.ry) * 0.99 + 0.012 * TS : 0;
+  };
+  const spiralN = lite ? 26 : 48;
+  for (let i = 0; i < spiralN; i++) {
+    const t = i / (spiralN - 1);
+    const yy = TS * (0.86 + t * 2.46);
+    const a = t * Math.PI * 4.7 + 0.4;
+    const rr = treeSurfAt(yy, a);
+    pushBulb(tx + Math.cos(a) * rr, gy + yy, tz + Math.sin(a) * rr, [0, 1, 2, 3, 1, 0, 2, 3][i % 8], 0.052 * TS);
+  }
+  // 主路三根灯柱之间的两串彩灯（A-B、B-C）：挂线 + 垂下的灯泡
+  if (lampHeads && lampHeads.length >= 3) {
+    const wireItems = [];
+    for (const [ia, ib] of [[0, 1], [1, 2]]) {
+      const a = lampHeads[ia], b = lampHeads[ib];
+      const p0 = new THREE.Vector3(a[0], a[1] + 0.17, a[2]);
+      const p1 = new THREE.Vector3(b[0], b[1] + 0.17, b[2]);
+      const len = p0.distanceTo(p1);
+      const sag = 0.26 + len * 0.036;
+      const ctrl = p0.clone().add(p1).multiplyScalar(0.5);
+      ctrl.y -= sag * 2;
+      const curve = new THREE.QuadraticBezierCurve3(p0, ctrl, p1);
+      const tube = new THREE.TubeGeometry(curve, 26, 0.02, 4, false);
+      wireItems.push({ geo: tube, pos: [0, 0, 0], rot: null, scale: null });
+      const nb = Math.max(3, Math.round(len / 0.46));
+      for (let k = 1; k <= nb; k++) {
+        const t = k / (nb + 1);
+        const p = curve.getPoint(t);
+        pushBulb(p.x, p.y - 0.07, p.z, [0, 1, 2, 3][k % 4], 0.062);
+      }
+    }
+    if (wireItems.length) {
+      const wire = new THREE.Mesh(mergeGeos(wireItems), MAT.xmasWire);
+      wire.castShadow = false;
+      wire.receiveShadow = false;
+      scene.add(wire);
+      for (const it of wireItems) it.geo.dispose();
+    }
+  }
+  // 灯泡网格（unlit 顶点色 + 线性 HDR 颜色，bloom 会晕开）
+  let bulbs = null;
+  if (bulbItems.length) {
+    const geo = mergeGeosColored(bulbItems);
+    const col = geo.attributes.color;
+    col.setUsage(THREE.DynamicDrawUsage);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    // 每颗灯泡的顶点区间（ico 非索引 60 顶点）：逐颗闪时只改 color 属性里的这一段
+    const ranges = [];
+    let start = 0;
+    for (const it of bulbItems) {
+      const n = it.geo.index ? it.geo.index.count : it.geo.attributes.position.count;
+      ranges.push({ start, n, ci: it.ci, ph: it.ph, sp: it.sp });
+      start += n;
+    }
+    bulbs = { geo, arr: col.array, ranges, count: bulbItems.length };
+  }
+  // 树下的暖光池（additive 贴片，黄昏由 applyLight 淡入；lite 档不建，省一次半透明大面）
+  if (!lite) {
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: radialTexture('rgba(255,214,150,1)', 'rgba(255,150,70,0)'),
+      color: 0xffc17a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      opacity: 0, fog: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6,
+    });
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), poolMat);
+    pool.position.set(tx, gy + 0.06, tz);
+    pool.renderOrder = 4;
+    scene.add(pool);
+    lampFx.xmasPoolMat = poolMat;
+  }
+  return { bulbs, t: 0 };
+}
+
 // 地面土路：沿折线的条带网格，逐点贴合高度场
 function ribbon(pts, half, yOff = 0.035) {
   const P = [];
@@ -1736,7 +1952,7 @@ function windify(mat, amp) {
 }
 
 // 草簇 + 野花：实例化，颜色按实例给（各一个 draw call）
-function buildGrassAndFlowers(scene, rand, boxes = []) {
+function buildGrassAndFlowers(scene, rand, boxes = [], avoid = []) {
   // 道具占地内不长草：不然草丛会从野餐桌/木箱/池塘里穿出来
   const clearOfProps = (x, z) => {
     for (const b of boxes) {
@@ -1806,6 +2022,11 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
     clusters.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, r: 0.9 + rand() * 1.7 });
   }
   const pickCluster = () => clusters[Math.floor(rand() * clusters.length)];
+  // 圣诞树（冬季圣诞档）脚下不留草：写死的草丛簇里有几簇正好落在 (3.2,-6.2)/(3.6,-4.8) 一带
+  const clearXmas = (x, z) => {
+    for (const a of avoid) if (Math.hypot(x - a.x, z - a.z) < a.r) return false;
+    return true;
+  };
   let placed = 0;
   for (let i = 0; i < N; i++) {
     let gx, gz;
@@ -1827,7 +2048,7 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
       gz = cl.z + Math.sin(a) * rr;
     }
     if (Math.abs(gx) > WORLD_HALF - 1 || Math.abs(gz) > WORLD_HALF - 1) continue;
-    if (distToPath(gx, gz) < 1.3 || inYard(gx, gz) || !clearOfProps(gx, gz)) continue;
+    if (distToPath(gx, gz) < 1.3 || inYard(gx, gz) || !clearOfProps(gx, gz) || !clearXmas(gx, gz)) continue;
     dummy.position.set(gx, groundHeight(gx, gz) + 0.02, gz);
     dummy.rotation.set(0, rand() * 3.14, 0);
     dummy.scale.setScalar(0.6 + rand() * 1.15);   // 高矮差别大一点，才像野草
@@ -1891,7 +2112,7 @@ function buildGrassAndFlowers(scene, rand, boxes = []) {
       fz = cl.z + Math.sin(a) * rr;
     }
     if (Math.abs(fx) > WORLD_HALF - 1 || Math.abs(fz) > WORLD_HALF - 1) continue;
-    if (distToPath(fx, fz) < 1.3 || inYard(fx, fz) || !clearOfProps(fx, fz)) continue;
+    if (distToPath(fx, fz) < 1.3 || inYard(fx, fz) || !clearOfProps(fx, fz) || !clearXmas(fx, fz)) continue;
     dummy.position.set(fx, groundHeight(fx, fz) + 0.02, fz);
     dummy.rotation.set(0, rand() * 3.14, 0);
     dummy.scale.setScalar(0.7 + rand() * 0.5);
@@ -2037,7 +2258,7 @@ export function buildScene(renderer, opts = {}) {
   const lite = !!opts.lite;
   const calm = !!opts.calm;
   const scene = new THREE.Scene();
-  const lampFx = { spMat: null, poolMat: null };
+  const lampFx = { spMat: null, poolMat: null, xmasPoolMat: null, xmasStarGlowMat: null, xmasStar: null };
   scene.background = new THREE.Color(0xbfe0f2);
   // 环境反射统一由场景 env 提供（模型/水/金属的 Standard 材质会自动取用）
   try { scene.environment = makeEnvironment(renderer); } catch { /* 无 WebGL 环境（测试/降级）时跳过 */ }
@@ -2056,6 +2277,12 @@ export function buildScene(renderer, opts = {}) {
   const sp = SEASON_PALETTE[SEASON] || SEASON_PALETTE.summer;
   MAT.crop.color.setHex(sp.crop);
   MAT.corn.color.setHex(sp.corn);
+
+  // 圣诞档：只在冬季生效。优先级 ?xmas=1|0 > 后台「圣诞装饰」> 本地 12 月 1 日–1 月 6 日（见 js/season.js）。
+  const xmasSetting = (typeof window !== 'undefined' && window.CP_THEME && window.CP_THEME.xmas) || 'auto';
+  const XMAS = resolveXmas({ query: qs.get('xmas'), setting: xmasSetting, season: SEASON });
+  try { document.documentElement.dataset.xmas = XMAS ? '1' : '0'; } catch { /* 无 DOM（Node 里 import）时跳过 */ }
+
   if (SEASON === 'winter') {
     // 冬天：阔叶树/灌木/芦苇转枯色（松树用单独的 pine 材质，仍绿）；再罩雪帽
     MAT.leaf.color.setHex(0x7a6a56);
@@ -2115,6 +2342,8 @@ export function buildScene(renderer, opts = {}) {
 
   const obstacles = buildObstacles();
   const boxObstacles = obstacles.map((o) => ({ x: o.x, z: o.z, hx: o.w / 2, hz: o.d / 2, h: o.h }));
+  // 圣诞树挡路（只有行走碰撞；不进 buildObstacles() 的联机同表 —— 圣诞树只在本主题冬季圣诞档出现）
+  if (XMAS) boxObstacles.push({ x: XMAS_TREE.x, z: XMAS_TREE.z, hx: 0.56, hz: 0.56, h: 3.6 });
 
   // ---- 地面：110 段位移网格，跟着高度场起伏 ----
   const geo = new THREE.PlaneGeometry(WORLD_HALF * 2 + 60, WORLD_HALF * 2 + 60, 110, 110);
@@ -2596,6 +2825,8 @@ export function buildScene(renderer, opts = {}) {
 
   // 冬天：菜畦盖雪 / 草垛 / 雪人 / 雪堆（用独立种子，别动主 rand 序列）
   if (SEASON === 'winter') buildWinterExtra(deco, mulberry32(303), lite);
+  // 圣诞档（冬季 + 档期 / ?xmas=1）：圣诞树 + 灯柱彩灯串（纯程序化，并入 Deco 与一个顶点色灯泡网格）
+  const xmasFx = XMAS ? buildXmas(scene, deco, lampHeads, lampFx, { lite }) : null;
   const decoMeshes = deco.build(scene);
   // 冬天：给自建道具的朝上面攒雪（GLB 精细模型的雪由 js/models.js 收尾时补上）
   if (SEASON === 'winter') {
@@ -2632,7 +2863,7 @@ export function buildScene(renderer, opts = {}) {
 
   // ---- 作物 / 草 / 花 / 远景 ----
   buildCrops(scene, rand);
-  buildGrassAndFlowers(scene, rand, boxObstacles);
+  buildGrassAndFlowers(scene, rand, boxObstacles, XMAS ? [{ x: XMAS_TREE.x, z: XMAS_TREE.z, r: 2.15 }] : []);
   buildSpringBloom(scene, rand);
   buildLeaves(scene, rand);
   buildGroundDetails(scene);
@@ -2853,6 +3084,8 @@ export function buildScene(renderer, opts = {}) {
     MAT.lamp.emissiveIntensity = s.lampI;
     if (lampFx.spMat) lampFx.spMat.opacity = s.lampGlow;
     if (lampFx.poolMat) lampFx.poolMat.opacity = s.lampGlow * 0.5;
+    if (lampFx.xmasPoolMat) lampFx.xmasPoolMat.opacity = s.lampGlow * 0.5;
+    if (lampFx.xmasStarGlowMat) lampFx.xmasStarGlowMat.opacity = 0.42 + s.lampGlow * 0.2;
     if (fireflies) fireflies.pts.visible = s.fireflies;
   };
   const litFrom = lightState('day');
@@ -3034,6 +3267,28 @@ export function buildScene(renderer, opts = {}) {
     }
     WIND.value += dt;                    // 风吹草动的时间轴（calm 时不推进）
     weather?.update(dt);                 // 雪 / 花瓣 / 落叶（calm/lite 时是 null）
+    // 圣诞彩灯：灯泡逐颗轻闪（改顶点色区间的浮点数组，不重传整块 buffer 以外的任何东西）、树顶星呼吸
+    if (xmasFx && xmasFx.bulbs) {
+      xmasFx.t += dt;
+      const b = xmasFx.bulbs;
+      const arr = b.arr;
+      const t = xmasFx.t;
+      // 黄昏提亮（lampGlow 0→0.86）：HDR 越过 bloom 阈值晕开；白天保持饱和色、不洗白
+      const boost = 1 + litCur.lampGlow * 1.7;
+      for (let k = 0; k < b.ranges.length; k++) {
+        const r = b.ranges[k];
+        const c = XMAS_BULB_COLORS[r.ci];
+        const f = boost * (0.62 + 0.38 * Math.sin(t * r.sp + r.ph));
+        const rr = c[0] * f, gg = c[1] * f, bb = c[2] * f;
+        const end = (r.start + r.n) * 3;
+        for (let i = r.start * 3; i < end; i += 3) { arr[i] = rr; arr[i + 1] = gg; arr[i + 2] = bb; }
+      }
+      b.geo.attributes.color.needsUpdate = true;
+      if (lampFx.xmasStar) {
+        const f = (1 + litCur.lampGlow * 0.22) * (0.86 + 0.14 * Math.sin(t * 1.35));
+        MAT.xmasStar.color.setRGB(2.4 * f, 1.65 * f, 0.5 * f);
+      }
+    }
     if (fireflies && fireflies.pts.visible) {
       fireflies.t += dt;
       const arr = fireflies.geo.attributes.position.array;
@@ -3095,6 +3350,7 @@ export function buildScene(renderer, opts = {}) {
     scene, camera, obstacles: [], boxObstacles, sun, update, setLighting,
     swappable,
     spinners,
+    xmas: XMAS,                          // 圣诞档是否生效（?xmas=1|0 / 后台 / 日期，见 season.js）
     /** 注册会随风轻摆的精细植物（模型克隆体）；amp 弧度很小，只给树冠/花头一点生命感 */
     registerSway(g, amp = 0.01) {
       if (!g) return;

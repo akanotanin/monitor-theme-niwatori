@@ -43,3 +43,37 @@ export function resolveSeason({ query, setting, month, now = new Date() } = {}) 
   const m = Number.isInteger(month) ? month : now.getMonth();
   return asSeason(query) || asSeason(setting) || seasonOfMonth(m);
 }
+
+/**
+ * 圣诞档期：访客本地 12 月 1 日 – 1 月 6 日（含 1 月 6 日，三王节）。
+ * 不传 now 时用浏览器本地时间。坏 Date（NaN）一律返回 false，不误开圣诞档。
+ */
+export function isXmasDate(now = new Date()) {
+  const d = now instanceof Date ? now : new Date(now);
+  const m = d.getMonth(), day = d.getDate();
+  if (!Number.isFinite(m) || !Number.isFinite(day)) return false;
+  return m === 11 || (m === 0 && day <= 6);
+}
+
+/** 圣诞装饰的三档设置（与 theme.json 的 select 选项、theme-boot 的 pickSettings 一致）。 */
+export const XMAS_SETTINGS = ['auto', 'on', 'off'];
+
+/**
+ * 解析圣诞装饰是否开启：
+ *   1. 只在冬季（见 resolveSeason）出现 —— 春/夏/秋一律 false；
+ *   2. 网址 ?xmas=1|on|true 或 ?xmas=0|off|false —— 临时覆盖（调试 / 截图 / 分享）；
+ *   3. 后台「圣诞装饰」的 on / off 固定档；
+ *   4. auto（默认）：按访客本地日期 12 月 1 日 – 1 月 6 日。
+ * @param {{query?: string, setting?: string, season?: string, now?: Date}} [opts]
+ * @returns {boolean}
+ */
+export function resolveXmas({ query, setting, season, now = new Date() } = {}) {
+  if (season !== 'winter') return false;
+  const q = typeof query === 'string' ? query.trim().toLowerCase() : '';
+  if (q === '1' || q === 'on' || q === 'true') return true;
+  if (q === '0' || q === 'off' || q === 'false') return false;
+  const s = typeof setting === 'string' ? setting.trim().toLowerCase() : '';
+  if (s === 'on' || s === 'true' || s === '1') return true;
+  if (s === 'off' || s === 'false' || s === '0') return false;
+  return isXmasDate(now);
+}

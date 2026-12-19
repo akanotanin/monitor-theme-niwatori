@@ -174,6 +174,9 @@ async function record(name, path, opts, checks) {
       pfLog: (window.__pfLog || []).length,
       pfDecorTotal: window.__pfDecorTotal || 0,
       pfDecorDone: window.__pfDecorDone || 0,
+      // 圣诞版冬季（1.10.0）：world.xmas 与 <html data-xmas> 一致（?xmas=1|0 > 后台 > 12/1–1/6）
+      xmas: !!(p.world && p.world.xmas),
+      xmasFlag: document.documentElement.dataset.xmas || '',
       // 名牌避让（1.9.1 起）：可见名牌的屏幕矩形两两不许重叠（1px 容差），张数 ≤ K+1
       plates: (() => {
         const cam = p.camera;
@@ -226,6 +229,10 @@ async function main() {
   const mobile = await record('farm-mobile', '/', { width: 390, height: 844, dpr: 2, waitModels: true });
   // 手机上真的把列表打开：卡片文字不能被挤出去（长名字/长备注也不能把列表撑出横向滚动）
   const nodesMobile = await record('nodes-mobile', '/nodes', { width: 375, height: 780, dpr: 3 });
+  // 圣诞版冬季：?xmas=1 必须在冬季出；?xmas=0 与春/夏/秋（哪怕 ?xmas=1）都不出
+  const xmasOn = await record('xmas-winter', '/?season=winter&xmas=1&light=day', { width: 1440, height: 900, wait: 1800, waitModels: true });
+  const xmasOff = await record('xmas-off', '/?season=winter&xmas=0&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
+  const xmasSpring = await record('xmas-spring', '/?season=spring&xmas=1&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
 
   // Tab 在农场 ⇄ 列表之间切地址
   {
@@ -315,7 +322,7 @@ async function main() {
 
   const report = {
     base: BASE,
-    farm, farmDay, nodes, detail, mobile, nodesMobile, privateSite,
+    farm, farmDay, nodes, detail, mobile, nodesMobile, xmasOn, xmasOff, xmasSpring, privateSite,
     checks: results,
     errors: noise,
     ok: results.every((r) => r.ok !== false)
@@ -335,6 +342,10 @@ async function main() {
       && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.visible <= 6
       && mobile.plates && mobile.plates.overlaps === 0 && mobile.plates.visible <= 6
       // 三网：一格一个运营商（以前三个任务全是电信时这里会是 电信/电信/电信）
+      // 圣诞版冬季：状态 + dataset 标记都要对；只有冬季才开
+      && xmasOn.xmas === true && xmasOn.xmasFlag === '1'
+      && xmasOff.xmas === false && xmasOff.xmasFlag === '0'
+      && xmasSpring.xmas === false && xmasSpring.xmasFlag === '0'
       && threeNet(nodes) && threeNet(nodesMobile)
       // 列表不能横向溢出（长名字卡片曾把手机端卡片挤出面板）
       && nodes.overflow === 0 && nodesMobile.overflow === 0
