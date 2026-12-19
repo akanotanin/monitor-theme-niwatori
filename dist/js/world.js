@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason, resolveXmas } from './season.js?v=1.10.1';
-import { createWeather } from './weather.js?v=1.10.1';
+import { resolveSeason, resolveXmas } from './season.js?v=1.10.2';
+import { createWeather } from './weather.js?v=1.10.2';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -630,14 +630,61 @@ export function flushSnowCaps(scene) {
   const mesh = new THREE.Mesh(geo, SNOW_MAT);
   mesh.castShadow = false;
   mesh.receiveShadow = true;
+  mesh.userData.snowCap = 'global';
   scene.add(mesh);
   return mesh;
 }
 
-/** 给一件精细模型（GLB）盖雪：挑朝上的面攒起来，收尾时统一 flushSnowCaps。只冬天生效。 */
+/**
+ * 会随风轻摆的模型（树 / 向日葵 / 松树，见 world.registerSway 打的 userData.sways）：
+ * 雪盖必须建在**模型自己的局部坐标**里、挂成它的子网格，跟着一起摆。
+ * 以前（到 1.10.1）所有雪都攒进世界坐标的全局雪层：树一摇（±0.012 rad），
+ * 叶子从静止的雪盖里穿进穿出，用户看到「树上的雪随摇动消失再出现、反复循环」。
+ */
+function addLocalSnowCap(root) {
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  const tri = [];
+  root.traverse((o) => {
+    if (!o.isMesh || o.isSkinnedMesh) return;
+    const geo = o.geometry, pos = geo && geo.attributes && geo.attributes.position;
+    if (!pos) return;
+    const idx = geo.index, count = idx ? idx.count : pos.count;
+    for (let i = 0; i < count; i += 3) {
+      const ia = idx ? idx.getX(i) : i, ib = idx ? idx.getX(i + 1) : i + 1, ic = idx ? idx.getX(i + 2) : i + 2;
+      // 先用世界坐标挑朝上的面（和全局雪层同一套阈值）
+      a.fromBufferAttribute(pos, ia).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(pos, ib).applyMatrix4(o.matrixWorld);
+      c.fromBufferAttribute(pos, ic).applyMatrix4(o.matrixWorld);
+      const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z;
+      const wx = c.x - a.x, wy = c.y - a.y, wz = c.z - a.z;
+      const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+      const len = Math.hypot(nx, ny, nz);
+      if (!len || ny / len < 0.62) continue;
+      if (len / 2 < 0.008) continue;
+      // 世界坐标里抬 SNOW_LIFT，再转回 root 局部（root 的 yaw/缩放由矩阵承担）
+      a.y += SNOW_LIFT; b.y += SNOW_LIFT; c.y += SNOW_LIFT;
+      a.applyMatrix4(inv); b.applyMatrix4(inv); c.applyMatrix4(inv);
+      tri.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    }
+  });
+  if (!tri.length) return;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, SNOW_MAT);
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.userData.snowCap = 'local';
+  root.add(mesh);
+}
+
+/** 给一件精细模型（GLB）盖雪：不会摆的攒进全局雪层（flushSnowCaps 合并，1 次 draw call）；
+ *  会随风摆的挂成它自己的子网格（addLocalSnowCap），跟叶子刚体同步。只冬天生效。 */
 export function addSnowCap(root) {
   if (SEASON !== 'winter' || !root) return;
   root.updateMatrixWorld(true);
+  if (root.userData && root.userData.sways) { addLocalSnowCap(root); return; }
   root.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) collectSnowMesh(o); });
 }
 
@@ -3361,6 +3408,8 @@ export function buildScene(renderer, opts = {}) {
     /** 注册会随风轻摆的精细植物（模型克隆体）；amp 弧度很小，只给树冠/花头一点生命感 */
     registerSway(g, amp = 0.01) {
       if (!g) return;
+      // 标记：之后 addSnowCap 看到它就改成局部雪盖子网格（否则树一摆雪会闪）
+      g.userData.sways = true;
       swayers.push({ g, amp, ph: (Math.abs(g.position.x) * 1.7 + Math.abs(g.position.z) * 0.9) % 6.283 });
     },
     /** 窗口尺寸变了：阴影贴图档位跟着换（手机窄屏 1024²、中等宽度 2048²、桌面 4096²）。

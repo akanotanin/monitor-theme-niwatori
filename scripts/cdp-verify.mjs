@@ -177,6 +177,19 @@ async function record(name, path, opts, checks) {
       // 圣诞版冬季（1.10.0）：world.xmas 与 <html data-xmas> 一致（?xmas=1|0 > 后台 > 12/1–1/6）
       xmas: !!(p.world && p.world.xmas),
       xmasFlag: document.documentElement.dataset.xmas || '',
+      // 雪盖：会摇摆的模型（树/向日葵/松树）各自挂局部雪盖子网格（userData.snowCap==='local'），
+      // 否则树一晃叶子从静止的全局雪层里穿进穿出 → 雪一闪一闪（1.10.2 修的 bug）
+      snow: (() => {
+        let sway = 0, local = 0, global = 0;
+        p.scene.traverse((o) => {
+          if (o.userData && o.userData.sways) {
+            sway++;
+            if (o.children.some((c) => c.userData && c.userData.snowCap === 'local')) local++;
+          }
+          if (o.userData && o.userData.snowCap === 'global') global++;
+        });
+        return { sway, local, global };
+      })(),
       // 果园木梯顶端到苹果树模型最近顶点的距离（必须插进树冠；1.6.0 换 GLB 树后曾虚接到 0.31m）
       ladderGap: (() => {
         const tip = p.world && p.world.ladderTip;
@@ -253,6 +266,7 @@ async function main() {
   const nodesMobile = await record('nodes-mobile', '/nodes', { width: 375, height: 780, dpr: 3 });
   // 圣诞版冬季：?xmas=1 必须在冬季出；?xmas=0 与春/夏/秋（哪怕 ?xmas=1）都不出
   const xmasOn = await record('xmas-winter', '/?season=winter&xmas=1&light=day', { width: 1440, height: 900, wait: 1800, waitModels: true });
+  const snowWinter = await record('snow-winter', '/?season=winter&xmas=0&light=day', { width: 1440, height: 900, wait: 1600, waitModels: true });
   const xmasOff = await record('xmas-off', '/?season=winter&xmas=0&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
   const xmasSpring = await record('xmas-spring', '/?season=spring&xmas=1&light=day', { width: 1440, height: 900, wait: 1200, waitModels: true });
 
@@ -344,7 +358,7 @@ async function main() {
 
   const report = {
     base: BASE,
-    farm, farmDay, nodes, detail, mobile, nodesMobile, xmasOn, xmasOff, xmasSpring, privateSite,
+    farm, farmDay, nodes, detail, mobile, nodesMobile, xmasOn, xmasOff, xmasSpring, snowWinter, privateSite,
     checks: results,
     errors: noise,
     ok: results.every((r) => r.ok !== false)
@@ -366,6 +380,10 @@ async function main() {
       && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.visible <= 6
       && mobile.plates && mobile.plates.overlaps === 0 && mobile.plates.visible <= 6
       // 三网：一格一个运营商（以前三个任务全是电信时这里会是 电信/电信/电信）
+      // 冬季雪盖：每棵会摆的树/松树都得有自己的局部雪盖（全成了静止全局雪层就会被摆动的叶子穿出）
+      && snowWinter.snow.sway > 0 && snowWinter.snow.local === snowWinter.snow.sway && snowWinter.snow.global >= 1
+      // 非冬季不该有雪盖
+      && xmasSpring.snow.local === 0 && xmasSpring.snow.global === 0
       // 圣诞版冬季：状态 + dataset 标记都要对；只有冬季才开
       && xmasOn.xmas === true && xmasOn.xmasFlag === '1'
       && xmasOff.xmas === false && xmasOff.xmasFlag === '0'
