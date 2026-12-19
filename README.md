@@ -86,7 +86,6 @@ CDP_PORT=9333 BASE=http://127.0.0.1:18099 \
 ```
 
 脱敏自检会扫工作区与全部提交信息；仓库根放 `.leaklist`（已 gitignore）可以额外扫私有域名。
-Chrome 不要加 `--use-angle=swiftshader`：本机实测它会让截图随机卡死。
 
 ## 结构
 
