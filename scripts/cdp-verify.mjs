@@ -174,6 +174,39 @@ async function record(name, path, opts, checks) {
       pfLog: (window.__pfLog || []).length,
       pfDecorTotal: window.__pfDecorTotal || 0,
       pfDecorDone: window.__pfDecorDone || 0,
+      // 名牌避让（1.9.1 起）：可见名牌的屏幕矩形两两不许重叠（1px 容差），张数 ≤ K+1
+      plates: (() => {
+        const cam = p.camera;
+        if (!cam) return null;
+        const W = innerWidth, H = innerHeight;
+        cam.updateMatrixWorld();
+        const V = p.three.Vector3, wp = new V();
+        const tanHalf = Math.tan(cam.fov * Math.PI / 360);
+        const rs = [];
+        const add = (s) => {
+          if (!s || !s.visible || s.material.opacity < 0.6) return;
+          s.getWorldPosition(wp);
+          const cs = wp.clone().applyMatrix4(cam.matrixWorldInverse);
+          const depth = -cs.z;
+          if (depth <= 0.3) return;
+          const ndc = wp.clone().project(cam);
+          const cx = (ndc.x * 0.5 + 0.5) * W, cy = (-ndc.y * 0.5 + 0.5) * H;
+          const ppu = (H * 0.5) / (depth * tanHalf);
+          const hw = s.scale.x * ppu * 0.5, hh = s.scale.y * ppu * 0.5;
+          rs.push({ cx, cy, x0: cx - hw, x1: cx + hw, y0: cy - hh, y1: cy + hh });
+        };
+        add(p.playerChicken && p.playerChicken.sprite);
+        for (const n of p.npcs.values()) add(n.chicken && n.chicken.sprite);
+        let overlaps = 0;
+        for (let i = 0; i < rs.length; i++) {
+          for (let j = i + 1; j < rs.length; j++) {
+            const a = rs[i], b = rs[j];
+            if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1
+              && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1) overlaps++;
+          }
+        }
+        return { visible: rs.length, overlaps, offscreen: rs.filter((r) => r.cx < 0 || r.cx > W || r.cy < 0 || r.cy > H).length };
+      })(),
     };
   })()`) : { error: 'theme never initialised' };
   const file = await shot(s, name);
@@ -297,6 +330,10 @@ async function main() {
       && farm.dogs.length === farm.dogCfg
       && farm.dogs.every((d) => d.model && d.inBody && d.fallbackHidden && d.bones >= 6)
       && farm.npcs > 0 && nodes.paused === true && detail.detail === true
+      // 名牌：桌面最多 K(5)+玩家 = 6 张；可见名牌在屏幕上两两不重叠（1.9.1 屏幕空间避让）
+      && farm.plates && farm.plates.overlaps === 0 && farm.plates.visible <= 6
+      && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.visible <= 6
+      && mobile.plates && mobile.plates.overlaps === 0 && mobile.plates.visible <= 6
       // 三网：一格一个运营商（以前三个任务全是电信时这里会是 电信/电信/电信）
       && threeNet(nodes) && threeNet(nodesMobile)
       // 列表不能横向溢出（长名字卡片曾把手机端卡片挤出面板）

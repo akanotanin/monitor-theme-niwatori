@@ -1,20 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.9.0';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.9.0';
-import { Chicken } from './chicken.js?v=1.9.0';
-import { Npc } from './npc.js?v=1.9.0';
-import { Goose, GOOSE } from './goose.js?v=1.9.0';
-import { Dog, DOG } from './dog.js?v=1.9.0';
-import { Hud } from './hud.js?v=1.9.0';
-import { Net } from './net.js?v=1.9.0';
-import { SoloFarm } from './solo.js?v=1.9.0';
-import { Feathers, Dust } from './feathers.js?v=1.9.0';
-import { Sfx } from './sfx.js?v=1.9.0';
-import { decorate } from './models.js?v=1.9.0';
-import { LITE, CALM } from './prefs.js?v=1.9.0';
-import { createPost } from './post.js?v=1.9.0';
-import * as CFG from './config.js?v=1.9.0';
+import { Farm, CONF } from './data.js?v=1.9.1';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.9.1';
+import { Chicken } from './chicken.js?v=1.9.1';
+import { Npc } from './npc.js?v=1.9.1';
+import { Goose, GOOSE } from './goose.js?v=1.9.1';
+import { Dog, DOG } from './dog.js?v=1.9.1';
+import { Hud } from './hud.js?v=1.9.1';
+import { Net } from './net.js?v=1.9.1';
+import { SoloFarm } from './solo.js?v=1.9.1';
+import { Feathers, Dust } from './feathers.js?v=1.9.1';
+import { Sfx } from './sfx.js?v=1.9.1';
+import { decorate } from './models.js?v=1.9.1';
+import { LITE, CALM } from './prefs.js?v=1.9.1';
+import { createPost } from './post.js?v=1.9.1';
+import * as CFG from './config.js?v=1.9.1';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -1037,8 +1037,41 @@ function separateEntities() {
 }
 
 // 名牌管理：按到相机的距离排序，只让最近 K 张显示（玩家自己的永远显示），
-// 远/近都做淡出，切换时用 dt 平滑 —— 鸡群扎堆时不会叠成一面墙。
-const _plateList = [];     // 复用数组：每帧不分配新对象
+// 远/近都做淡出，切换时用 dt 平滑。再加上**屏幕空间避让**：候选名牌若在屏幕上
+// 与已选中的名牌重叠（留 6px 间隙）或中心已经出画，就让出名额 —— 名额会顺延给
+// 下一张看得见的鸡，鸡群扎堆时不会互相盖住叠成一面墙。
+// ⚠ 必须在相机 set/lookAt 之后再调（见 tickBody 里的调用点），本函数里用当前机位做投影。
+const _plateList = [];
+const _plateW = new THREE.Vector3();
+const _plateV = new THREE.Vector3();
+const _platePool = [];      // 屏幕矩形对象池：每帧复用，不产生垃圾
+let _platePoolN = 0;
+const _plateChosen = [];    // 本帧已选中名牌的矩形（引用池里的对象）
+const PLATE_KEEP = 6;       // 两张名牌之间至少留的屏幕间隙（CSS px）
+/** 取名牌的屏幕矩形（CSS px）；在相机背后/贴脸时返回 null。对象来自池子。 */
+function plateScreenRect(s, W, H, tanHalf) {
+  s.getWorldPosition(_plateW);
+  _plateV.copy(_plateW).applyMatrix4(camera.matrixWorldInverse);
+  const depth = -_plateV.z;
+  if (depth <= 0.3) return null;
+  _plateV.copy(_plateW).project(camera);
+  const cx = (_plateV.x * 0.5 + 0.5) * W;
+  const cy = (-_plateV.y * 0.5 + 0.5) * H;
+  const ppu = (H * 0.5) / (depth * tanHalf);      // 该深度上每世界单位多少 CSS px
+  const hw = s.scale.x * ppu * 0.5, hh = s.scale.y * ppu * 0.5;
+  const r = _platePool[_platePoolN] || (_platePool[_platePoolN] = { cx: 0, cy: 0, x0: 0, x1: 0, y0: 0, y1: 0 });
+  _platePoolN++;
+  r.cx = cx; r.cy = cy; r.x0 = cx - hw; r.x1 = cx + hw; r.y0 = cy - hh; r.y1 = cy + hh;
+  return r;
+}
+function plateHits(r, list, n) {
+  for (let j = 0; j < n; j++) {
+    const q = list[j];
+    if (r.x0 < q.x1 + PLATE_KEEP && r.x1 > q.x0 - PLATE_KEEP
+      && r.y0 < q.y1 + PLATE_KEEP && r.y1 > q.y0 - PLATE_KEEP) return true;
+  }
+  return false;
+}
 function updatePlates(dt) {
   _plateList.length = 0;
   for (const npc of npcs.values()) {
@@ -1050,11 +1083,33 @@ function updatePlates(dt) {
   _plateList.sort((a, b) => a.d - b.d);
   const K = isTouch ? 3 : 5;          // 只留最近几张，桌面 5 / 手机 3
   const ease = Math.min(1, dt * 9);
+  const W = innerWidth, H = innerHeight;
+  const tanHalf = Math.tan(camera.fov * Math.PI / 360);   // fov 是竖直视角
+  camera.updateMatrixWorld();         // 相机这一帧刚挪过（tickBody 里 set/lookAt 之后才调这里）
+  _platePoolN = 0;
+  _plateChosen.length = 0;
+  let chosen = 0;
   for (let i = 0; i < _plateList.length; i++) {
     const { s, d } = _plateList[i];
-    const far = d < 0 ? 1 : d <= 24 ? 1 : d >= 38 ? 0 : 1 - (d - 24) / 14;
-    const near = d < 0 ? 1 : Math.max(0, Math.min(1, (d - 2.2) / 1.6));
-    const rank = d < 0 || i < K ? 1 : 0;
+    const self = d < 0;
+    const far = self ? 1 : d <= 24 ? 1 : d >= 38 ? 0 : 1 - (d - 24) / 14;
+    const near = self ? 1 : Math.max(0, Math.min(1, (d - 2.2) / 1.6));
+    let rank = 0;
+    if (self) {
+      rank = 1;
+      // 玩家自己的名牌永远显示，也占住自己的屏幕位置（别的名牌会避开它）
+      const r = plateScreenRect(s, W, H, tanHalf);
+      if (r) _plateChosen.push(r);
+    } else if (chosen < K && far > 0) {
+      const r = plateScreenRect(s, W, H, tanHalf);
+      // 中心出画的名牌不值得占名额；和已选中的名牌（含间隙）重叠也让位
+      if (r && r.cx >= 0 && r.cx <= W && r.cy >= 0 && r.cy <= H
+        && !plateHits(r, _plateChosen, _plateChosen.length)) {
+        rank = 1;
+        chosen++;
+        _plateChosen.push(r);
+      }
+    }
     const want = Math.min(far, near, rank);
     const m = s.material;
     const o = m.opacity + (want - m.opacity) * ease;
@@ -1182,10 +1237,7 @@ function tickBody(now) {
   // ---- 实体间软分离：玩家 / 鸡 / 其他玩家不许叠在一起 ----
   separateEntities();
 
-  // ---- 名牌管理：只给最近的 K 只鸡亮名牌 + 远近淡出 ----
-  // 以前每只鸡都挂一张 380×170 的卡，四五只凑在一起就叠成一面墙、把玩家糊住；
-  // 现在按到相机的距离排序，只有最近 K 张可见（玩家自己的永远可见），并做平滑淡入淡出。
-  updatePlates(dt);
+  // ---- 名牌管理（=> 相机摆好之后再算，见下方 camera.lookAt 之后）----
 
   // ---- 相机：参考站的手感（距离默认 5，目标点抬到胸口高度，机位不穿地） ----
   camTarget.lerp(
@@ -1223,6 +1275,12 @@ function tickBody(now) {
   );
   if (camera.position.y < 0.35) camera.position.y = 0.35;
   camera.lookAt(camTarget);
+
+  // ---- 名牌管理：只给最近的 K 张亮名牌（玩家自己的永远亮）+ 屏幕空间避让 ----
+  // 以前每只鸡都挂一张 380×170 的卡，四五只凑在一起就叠成一面墙、把玩家糊住；
+  // 现在按到相机的距离排序，最近 K 张里还要在屏幕上互不重叠（含 6px 间隙）才占名额，
+  // 出画的也让位 —— 名额顺延给下一只看得见的鸡。投影要用本帧的机位，所以放在 lookAt 之后。
+  updatePlates(dt);
 
   // ---- 联机：上报自己 + 插值画出别人的鸡 ----
   netT += dt;

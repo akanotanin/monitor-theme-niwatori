@@ -3,7 +3,7 @@
 // 几何比例、配色、动画曲线对齐参考站观感；名牌内容为本项目的探针数据（不含主机名/IP）。
 
 import * as THREE from 'three';
-import { addBlobShadow } from './blob-shadow.js?v=1.9.0';
+import { addBlobShadow } from './blob-shadow.js?v=1.9.1';
 
 // 5 套写实羽色：白羽 / 黄褐 / 乌骨 / 油鸡金 / 麻鸡
 export const PALETTES = [

@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason } from './season.js?v=1.9.0';
-import { createWeather } from './weather.js?v=1.9.0';
+import { resolveSeason } from './season.js?v=1.9.1';
+import { createWeather } from './weather.js?v=1.9.1';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -368,9 +368,6 @@ const MAT = {
   petal: new THREE.MeshLambertMaterial({ color: 0xf2c33a }),
   blossom: new THREE.MeshLambertMaterial({ color: 0xf4a9c0 }),
   petalCore: new THREE.MeshLambertMaterial({ color: 0x5a3a1e }),
-  wallFar: new THREE.MeshLambertMaterial({ color: 0xe8e0cc }),
-  roofFar: new THREE.MeshLambertMaterial({ color: 0x8a4a3f }),
-  silo: new THREE.MeshLambertMaterial({ color: 0xc9c6bd }),
   cloud: new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8899aa, emissiveIntensity: 0.12, fog: false }),
   apple: new THREE.MeshLambertMaterial({ color: 0xc23b2e }),
   wheat: new THREE.MeshLambertMaterial({ color: 0xd9bf6a }),
@@ -573,10 +570,10 @@ const SNOW_MAT = new THREE.MeshLambertMaterial({
 });
 const SNOW_LIFT = 0.02;            // 抬一点，压住 z-fighting
 let SNOW_TRIS = [];                // 待合并的三角形（世界坐标）
-// 会被盖雪的自建道具材质（墙/屋顶/栅栏/木料/草垛/石头/树干/菜畦土/远景房子）
+// 会被盖雪的自建道具材质（墙/屋顶/栅栏/木料/草垛/石头/树干/菜畦土）
 const SNOW_KEYS = new Set([
   'fence', 'fenceTop', 'coopRoof', 'coopWall', 'coopTrim', 'trough', 'hay', 'hayDark',
-  'trunk', 'rock', 'stone', 'plank', 'plankDark', 'soil', 'soilDark', 'wallFar', 'roofFar', 'silo',
+  'trunk', 'rock', 'stone', 'plank', 'plankDark', 'soil', 'soilDark',
   'pine', 'leaf', 'leaf2',
 ]);
 
@@ -1416,7 +1413,7 @@ function buildFarRidge(scene, rand) {
   layer(128, 24, 5.5, 5, 0x9db2c0);      // 远层（更淡，雾里只留一点剪影）
 }
 
-// 远景：树线 + 农舍 + 筒仓 + 风车（都在围栏外，不参与碰撞）
+// 远景：树线 + 风车（都在围栏外，不参与碰撞）；左后方原来的自建农舍/筒仓已移除
 function buildFar(scene, rand, hillSurface) {
   // 树线：两圈实例化的远景树（针叶/阔叶混种，见 buildFarTreeRings）——不再是一排单锥
   buildFarTreeRings(scene, rand, hillSurface);
@@ -1432,67 +1429,22 @@ function buildFar(scene, rand, hillSurface) {
     far.add('leaf', G.ico, tx, h + 0.6, tz, [0, rand() * 3, 0], [1.45, 1.35, 1.45]);
     far.add('leaf2', G.ico, tx + 0.45, h + 1.25, tz + 0.25, [0.2, 0, 0], [0.95, 0.9, 0.95]);
   }
-  // 农舍（左后方）：原来只有"一块墙 + 两片斜板 + 一扇门"，远看就是个盒子（用户点名"白色房子太简陋"）
-  // → 石块基座 + 木板墙 + 转角立柱 + 真坡屋顶（带屋脊/出檐）+ 烟囱 + 门廊 + 带窗框和百叶的窗
-  const fx = -37, fz = -27, fy = groundHeight(fx, fz);
-  {
-    const hy = 0.5, hc = Math.cos(hy), hs = Math.sin(hy);
-    // 房子局部坐标 (u = 面宽方向, v = 进深方向) → 世界坐标（绕 Y 转 hy）
-    const HX = (u, v) => fx + u * hc + v * hs;
-    const HZ = (u, v) => fz - u * hs + v * hc;
-    const put = (key, u, v, y, size, rot = null) =>
-      far.add(key, G.box, HX(u, v), fy + y, HZ(u, v), [0, hy, rot || 0], size);
-
-    // 基座 + 墙体 + 转角立柱
-    put('stone', 0, 0, 0.25, [7.4, 0.5, 5.8]);
-    put('wallFar', 0, 0, 2.15, [7.0, 3.4, 5.4]);
-    for (const [u, v] of [[-3.45, -2.65], [3.45, -2.65], [-3.45, 2.65], [3.45, 2.65]]) {
-      put('plankDark', u, v, 2.15, [0.26, 3.5, 0.26]);
-    }
-    // 山墙（坡屋顶下的那块墙，用一个薄箱塞进屋面里）
-    put('wallFar', 0, 0, 4.35, [6.9, 1.5, 3.0]);
-    // 双坡屋顶：脊在 u=0（高 4.95），檐在 u=±3.5（高 3.95）
-    for (const s of [-1, 1]) {
-      const run = 3.5, rise = 1.0, len = Math.hypot(run, rise) + 0.7;
-      const ang = Math.atan2(rise, run);
-      put('roofFar', s * run / 2, 0, 4.45, [len, 0.26, 7.5], -s * ang);
-    }
-    put('roofFar', 0, 0, 5.02, [7.7, 0.2, 0.44]);                 // 屋脊压条
-    // 石烟囱
-    put('stone', 2.3, -1.3, 4.9, [0.8, 1.8, 0.8]);
-    put('metal', 2.3, -1.3, 5.86, [1.0, 0.14, 1.0]);
-    // 门 + 门框 + 门前石阶 + 小门廊
-    put('coopDoor', -1.2, 2.74, 1.55, [1.1, 2.1, 0.14]);
-    put('plankDark', -1.2, 2.70, 2.66, [1.5, 0.16, 0.2]);         // 门楣
-    for (const u of [-1.82, -0.58]) put('plankDark', u, 2.70, 1.55, [0.14, 2.1, 0.2]);
-    put('stone', -1.2, 3.05, 0.12, [1.7, 0.24, 0.7]);             // 石阶
-    put('plankDark', -1.2, 3.35, 2.72, [2.9, 0.14, 1.6]);         // 门廊顶
-    for (const u of [-2.45, 0.05]) put('plankDark', u, 3.95, 1.36, [0.14, 2.72, 0.14]);   // 门廊柱
-    // 两扇前窗（窗框 + 玻璃 + 百叶 + 窗台花箱）
-    for (const u of [1.5, 3.0]) {
-      put('coopTrim', u, 2.74, 2.2, [1.24, 1.14, 0.1]);
-      put('glass', u, 2.76, 2.2, [1.0, 0.9, 0.08]);
-      put('coopTrim', u, 2.80, 2.2, [0.06, 0.9, 0.06]);
-      put('plank', u - 0.8, 2.74, 2.2, [0.3, 1.0, 0.08]);
-      put('plank', u + 0.8, 2.74, 2.2, [0.3, 1.0, 0.08]);
-      put('plankDark', u, 2.86, 1.58, [1.2, 0.24, 0.34]);
-      put('petal', u, 2.94, 1.58, [0.9, 0.12, 0.24]);
-    }
-    // 侧墙一扇窗
-    put('coopTrim', 3.56, 0.6, 2.2, [0.1, 1.1, 1.2]);
-    put('glass', 3.58, 0.6, 2.2, [0.08, 0.86, 0.96]);
-    // 墙边柴堆 + 木桶（远看就有"有人住"的味道）
-    for (const [u, y] of [[-3.9, 0.2], [-3.9, 0.55]]) {
-      far.add('trunk', G.cyl8, HX(u, 1.6), fy + y, HZ(u, 1.6), [Math.PI / 2, hy, 0], [0.18, 1.5, 0.18]);
-    }
-    far.add('plank', G.cyl10, HX(-3.9, 3.0), fy + 0.42, HZ(-3.9, 3.0), null, [0.32, 0.84, 0.32]);
+  // 农舍 / 筒仓已移除：远景左后方的围栏外只留树线与山丘，不再放这组与场景不搭的建筑。
+  // 原来位置补一小簇树 + 两块石头，避免大片雪坡空得突兀（不调用 rand，保持其余远景布局不变）。
+  for (const [tx, tz, th, tl] of [[-40.5, -28.5, 2.6, 1.35], [-34.2, -25.2, 2.2, 1.15],
+    [-39.2, -23.4, 2.9, 1.45], [-35.6, -30.6, 2.4, 1.25]]) {
+    const gy = groundHeight(tx, tz);
+    far.add('trunk', G.cyl8, tx, gy + th / 2, tz, null, [0.26, th, 0.26]);
+    far.add('leaf', G.ico, tx, gy + th + 0.55, tz, [0, tx, 0], [tl, tl * 0.95, tl]);
+    far.add('leaf2', G.ico, tx + 0.4, gy + th + 1.1, tz + 0.25, [0.2, 0, 0], [tl * 0.62, tl * 0.58, tl * 0.62]);
   }
-  // 筒仓
-  far.add('silo', G.cyl12, fx + 5.6, fy + 3.4, fz - 1.2, null, [1.7, 6.8, 1.7]);
-  far.add('metal', G.cone8, fx + 5.6, fy + 7.2, fz - 1.2, null, [1.9, 1.6, 1.9]);
+  for (const [rx, rz, rs] of [[-41.2, -25.2, 0.8], [-33.4, -28.8, 0.65]]) {
+    const gy = groundHeight(rx, rz);
+    far.add('stone', G.ico, rx, gy + rs * 0.45, rz, [0, rx, 0.2], [rs, rs * 0.7, rs * 0.85]);
+  }
 
   // 围栏外的草堆（视觉上把"农场"延伸到栅栏外）：v1.4.4 加草帽檐、捆绳与压杆，并按地形贴地
-  for (const [hx, hz, hs] of [[-30, 9, 1.0], [27.5, 13, 0.85], [-9, 32, 1.1], [33, -6, 0.9]]) {
+  for (const [hx, hz, hs] of [[-30, 9, 1.0], [27.5, 13, 0.85], [-9, 32, 1.1], [33, -6, 0.9], [-34.5, -22.5, 0.85]]) {
     const hy = groundHeight(hx, hz);
     const bodyH = 1.7 * hs;
     far.add('hay', G.cyl10, hx, hy + bodyH / 2, hz, null, [hs * 1.12, bodyH, hs * 1.12]);

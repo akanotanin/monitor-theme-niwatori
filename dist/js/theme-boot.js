@@ -22,7 +22,7 @@ let load = null;
 if (typeof document !== 'undefined') {
   try {
     // ★ 用 await import 会等模块图，但它只有一个文件、没有依赖，实际只多一次往返
-    const mod = await import('./loading.js?v=1.9.0');
+    const mod = await import('./loading.js?v=1.9.1');
     load = mod.mount();
   } catch (err) {
     console.warn('[niwatori] 载入动画未启动', err);
@@ -63,9 +63,9 @@ const DEFAULTS = {
   hotCpu: 55,
   hotMem: 85,
   hotMax: 0,
-  // 默认固定秋天：一年到头都是画面最亮、装饰最全（落叶 + 南瓜）的那一季。
-  // 想按访客本地月份换季（12/1 入冬变灰、3/1 回春）就在后台把「季节」改成「自动」。
-  season: 'autumn',
+  // 默认自动：跟随访客浏览器本地月份（3–5 春 / 6–8 夏 / 9–11 秋 / 12–2 冬）。
+  // 站长若想全站固定某一季，在后台「季节」里选春 / 夏 / 秋 / 冬。
+  season: 'auto',
   sky: 'auto',
   sound: true,
 };
@@ -237,7 +237,7 @@ async function start() {
 
   // 主题文件在升级瞬间可能还没全部就位（或 CDN 缓存了短暂 404）：
   // 动态 import 重试 3 次；theme-shell 失败不锁农场，避免「农场没启动」整页报错。
-  const V = '1.9.0';
+  const V = '1.9.1';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function load(path, tries = 3) {
     let last;

@@ -157,8 +157,8 @@ if (manifest) {
   if (opts !== 'auto,autumn,spring,summer,winter') {
     err(`theme.json 的 season 选项应为 auto + 四季，实际：${opts || '（没有这一项）'}`);
   }
-  // 站长定的默认：固定秋天（画面最亮、装饰最全：落叶 + 南瓜）。要改回按月份自动，这里与 theme.json 一起改。
-  if (field?.default !== 'autumn') err(`季节默认值应为 autumn（当前 ${field?.default}）`);
+  // 默认：自动按访客本地月份换季。站长可在后台固定某一季；这里与 theme.json 的 default 一起改。
+  if (field?.default !== 'auto') err(`季节默认值应为 auto（当前 ${field?.default}）`);
 }
 
 // ---------- 数据源 ----------
@@ -433,13 +433,28 @@ let envBlocked = false;        // node --check 因环境限制没跑成（独立
   if (badSpec.length) err(`模块图里有解析不了的 import（既不是相对路径也不在 importmap 里）：${badSpec.slice(0, 4).join('、')}`);
   if (noVer.length) err(`相对 import 缺 ?v=${manifest?.version}（升级后浏览器会混用新旧模块）：${[...new Set(noVer)].slice(0, 6).join('、')}`);
 
-  // 语法检查：用 --experimental-default-type=module 明确按 ESM 解析
-  // （否则 package.json 丢了 "type":"module" 时 node --check 会把 ESM 当 CJS，整道闸门静默失效）
+  // 语法检查：明确按 ESM 解析（否则 package.json 丢了 "type":"module" 时 node --check
+  // 会把 ESM 当 CJS，整道闸门静默失效）。
+  // Node 22–25 用 --experimental-default-type=module；Node 26 删掉了这个参数（bad option + exit 9），
+  // 改成 `--check --input-type=module` 从 stdin 喂源码 —— 两条路都强制按 ESM 解析。
+  const ESM_FLAG = '--experimental-default-type=module';
+  let useStdin = false;
+  try {
+    execFileSync(process.execPath, [ESM_FLAG, '--check', join(DIST, 'theme-boot.js')], { stdio: 'pipe' });
+  } catch (e) {
+    if (e && e.status === 9 && /bad option/i.test(String(e.stderr || ''))) useStdin = true;
+  }
   const syn = [];
   const envFail = [];
   for (const rel of moduleFiles) {
     try {
-      execFileSync(process.execPath, ['--experimental-default-type=module', '--check', join(DIST, rel)], { stdio: 'pipe' });
+      if (useStdin) {
+        execFileSync(process.execPath, ['--check', '--input-type=module'], {
+          input: await readFile(join(DIST, rel)), stdio: ['pipe', 'pipe', 'pipe'],
+        });
+      } else {
+        execFileSync(process.execPath, [ESM_FLAG, '--check', join(DIST, rel)], { stdio: 'pipe' });
+      }
     } catch (e) {
       // EPERM/ENOENT 是「跑不起来 node」，不是代码有语法错 —— 分开报，别误导排查。
       if (e && (e.code === 'EPERM' || e.code === 'ENOENT' || e.code === 'EAGAIN')) {
