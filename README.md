@@ -32,7 +32,7 @@
 需要 **Monitor hub 1.5.2+**（`/api/me`、`/api/nodes`、`/api/nodes/{id}/metrics`、
 `/api/themes/<short>/config` 与 SPA 回退都在这个版本里）。
 
-1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.10.0.tar.gz`
+1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.10.1.tar.gz`
 2. 后台 → 主题 → 上传 tar.gz
 3. 可选设置：网站鸡、大白鹅 / 看门狗数量、暴躁鸡阈值、季节（默认自动，可改春 / 夏 / 秋 / 冬固定档）、圣诞装饰（默认自动：12 月 1 日–1 月 6 日）、光照（白天 / 黄昏 / 自动）、音效
 

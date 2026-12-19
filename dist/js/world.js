@@ -5,8 +5,8 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason, resolveXmas } from './season.js?v=1.10.0';
-import { createWeather } from './weather.js?v=1.10.0';
+import { resolveSeason, resolveXmas } from './season.js?v=1.10.1';
+import { createWeather } from './weather.js?v=1.10.1';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -2339,6 +2339,7 @@ export function buildScene(renderer, opts = {}) {
   MAX_ANISO = Math.min(8, Math.max(1, Number(renderer.capabilities.getMaxAnisotropy?.()) || 1));
 
   const sky = buildSky(scene);
+  let orchardLadderTip = null;            // 果园木梯顶端（世界坐标）—— 给验收核对「顶端有没有插进树冠」
 
   const obstacles = buildObstacles();
   const boxObstacles = obstacles.map((o) => ({ x: o.x, z: o.z, hx: o.w / 2, hz: o.d / 2, h: o.h }));
@@ -2492,8 +2493,9 @@ export function buildScene(renderer, opts = {}) {
       }
       for (let i = 0; i < 6; i++) {
         const t = -0.85 + i * 0.34;
+        // 横档宽 0.50：埋进两侧立柱（±0.24、厚 0.07 → 外侧面 ±0.275）且不顶到外侧面（0.58 会戳出 1.5cm）
         deco.add('plank', G.box, lx, cy + Math.cos(th) * t, cz - Math.sin(th) * t,
-          [-th, 0, 0], [0.58, 0.05, 0.06]);
+          [-th, 0, 0], [0.50, 0.05, 0.06]);
       }
     }
     // 水桶：钩子挂在顶梁下，桶沿正好顶住钩子
@@ -2750,13 +2752,16 @@ export function buildScene(renderer, opts = {}) {
     // ⚠ 梯级以前按「离地高度」反算 x，但基准点少减了半根梯梁（1.05 m）→ 每根梯级整体偏出
     //   约 0.4 m，看着像梯级掉下来悬在半空（用户截图报过）。现在梯梁和梯级共用同一套
     //   局部轴（底端 B + 斜靠方向 u），谁也不用自己算偏移，永远咬在梯梁上。
-    //   靠点也一起修：原来只是"斜着立在树旁边"，顶端靠着空气；现在从东南侧搭上苹果树，
-    //   顶端进到树冠里（看不出悬空），梯面正对默认镜头的来向，进果园就能看清每一根梯级。
+    // ⚠ 1.6.0 把苹果树换成 Polyfork GLB 后树冠变小/抬高（东南这一侧叶团 y≈2.1–3.3、半径 0.68–0.99）：
+    //   旧参数（TOP_R=0.95 / LEN=2.35）顶在 y=2.09，离最近叶子还有 0.3m，又被截图报「梯子虚接」。
+    //   现在按实测树冠重算：顶端 r=0.80 / y≈2.62 插进叶团（最近叶片 ≈0.14m），LEN=2.95、9 根梯级；
+    //   梯级宽 0.60（梯梁在 ±0.28、厚 0.08，外侧面 ±0.32）→ 两端埋进梯梁 6cm、离外侧面退 2cm，
+    //   不再和梯梁外侧面共面（共面会 z-fighting，露出浅色端面，看着像横档戳穿梯梁）。
     {
-      const TREE_X = -17.96, TREE_Z = 15.45;   // 这棵苹果树的树干中心（GLB 与自建版都在这里）
+      const TREE_X = -17.93, TREE_Z = 15.52;   // 这棵苹果树 GLB 的包围盒中心（实测；模型由 models.js 居中摆位）
       const LEAN = 0.46;                       // 斜靠角 26°
-      const LEN = 2.35;                        // 梯梁长度
-      const TOP_R = 0.95;                      // 顶端离树心多远：树冠那圈叶子的内缘（0.72~2.25）
+      const LEN = 2.95;                        // 梯梁长度
+      const TOP_R = 0.80;                      // 顶端离树心的水平距离（落在叶团 0.68–0.99 的中段）
       const HX = -0.548, HZ = -0.836;          // 斜靠的水平方向（与默认机位同向：镜头在北，看到的是梯面）
       const foot = TOP_R + Math.sin(LEAN) * LEN;
       const baseX = TREE_X - HX * foot, baseZ = TREE_Z - HZ * foot;   // 底端落点
@@ -2770,13 +2775,14 @@ export function buildScene(renderer, opts = {}) {
         new THREE.Vector3(ux, uy, uz),                             // Y = 沿梯梁
         new THREE.Vector3(px, 0, pz)), 'XYZ');                     // Z = 梯宽
       const r = [rot.x, rot.y, rot.z];
+      orchardLadderTip = [baseX + ux * LEN, baseY + uy * LEN, baseZ + uz * LEN];
       for (const s of [-0.28, 0.28]) {         // 两根梯梁：沿梯宽方向分开
         deco.add('plank', G.box, baseX + ux * LEN / 2 + px * s, baseY + uy * LEN / 2,
           baseZ + uz * LEN / 2 + pz * s, r, [0.08, LEN, 0.08]);
       }
-      for (let i = 0; i < 7; i++) {            // 七根梯级：沿梯梁等距，两端各留 0.25
+      for (let i = 0; i < 9; i++) {            // 九根梯级：沿梯梁等距，两端各留 ~0.25
         const d = 0.25 + i * 0.3;              // d 是沿梯梁走过的距离，不是离地高度
-        deco.add('plank', G.box, baseX + ux * d, baseY + uy * d, baseZ + uz * d, r, [0.07, 0.05, 0.64]);
+        deco.add('plank', G.box, baseX + ux * d, baseY + uy * d, baseZ + uz * d, r, [0.07, 0.05, 0.60]);
       }
     }
     const bx2 = -16.1, bz2 = 16.2, by2 = groundHeight(bx2, bz2);
@@ -3351,6 +3357,7 @@ export function buildScene(renderer, opts = {}) {
     swappable,
     spinners,
     xmas: XMAS,                          // 圣诞档是否生效（?xmas=1|0 / 后台 / 日期，见 season.js）
+    ladderTip: orchardLadderTip,         // 果园木梯顶端（cdp-verify 用它核对顶端插进苹果树冠）
     /** 注册会随风轻摆的精细植物（模型克隆体）；amp 弧度很小，只给树冠/花头一点生命感 */
     registerSway(g, amp = 0.01) {
       if (!g) return;

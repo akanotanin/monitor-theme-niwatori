@@ -177,6 +177,28 @@ async function record(name, path, opts, checks) {
       // 圣诞版冬季（1.10.0）：world.xmas 与 <html data-xmas> 一致（?xmas=1|0 > 后台 > 12/1–1/6）
       xmas: !!(p.world && p.world.xmas),
       xmasFlag: document.documentElement.dataset.xmas || '',
+      // 果园木梯顶端到苹果树模型最近顶点的距离（必须插进树冠；1.6.0 换 GLB 树后曾虚接到 0.31m）
+      ladderGap: (() => {
+        const tip = p.world && p.world.ladderTip;
+        if (!tip) return null;
+        let tree = null;
+        for (const o of p.scene.children) {
+          if (o.type === 'Group' && Math.abs(o.position.x + 17.93) < 0.25 && Math.abs(o.position.z - 15.52) < 0.25) { tree = o; break; }
+        }
+        if (!tree) return -1;
+        const v = new p.three.Vector3();
+        let best = 1e9;
+        tree.traverse((m) => {
+          if (!m.isMesh || !m.geometry || !m.geometry.attributes || !m.geometry.attributes.position) return;
+          const pos = m.geometry.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+            const d = Math.hypot(v.x - tip[0], v.y - tip[1], v.z - tip[2]);
+            if (d < best) best = d;
+          }
+        });
+        return +best.toFixed(2);
+      })(),
       // 名牌避让（1.9.1 起）：可见名牌的屏幕矩形两两不许重叠（1px 容差），张数 ≤ K+1
       plates: (() => {
         const cam = p.camera;
@@ -337,6 +359,8 @@ async function main() {
       && farm.dogs.length === farm.dogCfg
       && farm.dogs.every((d) => d.model && d.inBody && d.fallbackHidden && d.bones >= 6)
       && farm.npcs > 0 && nodes.paused === true && detail.detail === true
+      // 果园木梯：顶端必须插进苹果树冠（<=0.25m），0/-1 表示树没加载到或没暴露 tip
+      && farm.ladderGap !== null && farm.ladderGap >= 0 && farm.ladderGap <= 0.25
       // 名牌：桌面最多 K(5)+玩家 = 6 张；可见名牌在屏幕上两两不重叠（1.9.1 屏幕空间避让）
       && farm.plates && farm.plates.overlaps === 0 && farm.plates.visible <= 6
       && farmDay.plates && farmDay.plates.overlaps === 0 && farmDay.plates.visible <= 6

@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
-import { LITE } from './prefs.js?v=1.10.0';
+import { LITE } from './prefs.js?v=1.10.1';
 
 const MODEL_DIR = new URL('../vendor/models/', import.meta.url).href;
 
