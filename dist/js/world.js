@@ -5,8 +5,9 @@
 //   手机上不会因为“场景更丰富”而掉帧。改这里不用管 draw call 数量，只要别把每件道具做成独立 Mesh。
 
 import * as THREE from 'three';
-import { resolveSeason, resolveXmas } from './season.js?v=1.10.3';
-import { createWeather } from './weather.js?v=1.10.3';
+import { resolveSeason, resolveXmas } from './season.js?v=1.10.4';
+import { createWeather } from './weather.js?v=1.10.4';
+import { radialGradientTexture, parseRgba } from './soft-tex.js?v=1.10.4';
 
 export const WORLD_HALF = 26;      // 场地半宽（正方形 -26..26）
 export const BOUNDS = WORLD_HALF;
@@ -316,19 +317,12 @@ function yardTexture() {
   return aniso(tex);
 }
 
-// 软边土斑：鸡舍门口、水井边、饲料槽前那种被踩秃的地面
+// 软边土斑：鸡舍门口、水井边、饲料槽前那种被踩秃的地面；DataTexture 避开 Safari 画布噪点
 function patchTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 8, 64, 64, 62);
-  grd.addColorStop(0, 'rgba(126,98,58,0.62)');
-  grd.addColorStop(0.55, 'rgba(126,98,58,0.34)');
-  grd.addColorStop(1, 'rgba(126,98,58,0)');
-  g.fillStyle = grd;
-  g.beginPath(); g.arc(64, 64, 63, 0, 6.29); g.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = radialGradientTexture({
+    size: 128, r0: 8, r1: 62,
+    stops: [[0, [126, 98, 58, 0.62]], [0.55, [126, 98, 58, 0.34]], [1, [126, 98, 58, 0]]],
+  });
   return aniso(tex);
 }
 
@@ -1531,20 +1525,12 @@ const SEASON_DUSK_TINT = {
   },
 };
 
-// 柔光贴图：中心亮、边缘透明的径向渐变（太阳光晕用）
+// 柔光贴图：中心亮、边缘透明的径向渐变（太阳光晕用）；纯像素 DataTexture，绕开 Safari 画布加噪导致的彩斑
 function radialTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 2, 64, 64, 62);
-  grd.addColorStop(0, inner);
-  grd.addColorStop(0.55, 'rgba(255,255,255,0.35)');
-  grd.addColorStop(1, outer);
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return radialGradientTexture({
+    size: 128, r0: 2, r1: 62,
+    stops: [[0, parseRgba(inner)], [0.55, [255, 255, 255, 0.35]], [1, parseRgba(outer)]],
+  });
 }
 
 // 天空穹顶：三段式渐变（地平线 → 中间色 → 天顶），颜色可重刷供光照预设切换。
@@ -2175,19 +2161,12 @@ function buildGrassAndFlowers(scene, rand, boxes = [], avoid = []) {
   scene.add(flowers);
 }
 
-// 接触阴影贴图（比土斑更暗、更薄，只为把道具"压"在地面上）
+// 接触阴影贴图（比土斑更暗、更薄，只为把道具"压"在地面上）；DataTexture 避开 Safari 画布噪点
 function contactTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 62);
-  grd.addColorStop(0, 'rgba(28,40,16,0.5)');
-  grd.addColorStop(0.5, 'rgba(28,40,16,0.28)');
-  grd.addColorStop(1, 'rgba(28,40,16,0)');
-  g.fillStyle = grd;
-  g.beginPath(); g.arc(64, 64, 63, 0, 6.29); g.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = radialGradientTexture({
+    size: 128, r0: 4, r1: 62,
+    stops: [[0, [28, 40, 16, 0.5]], [0.5, [28, 40, 16, 0.28]], [1, [28, 40, 16, 0]]],
+  });
   return aniso(tex);
 }
 
@@ -3267,17 +3246,10 @@ export function buildScene(renderer, opts = {}) {
   // 炊烟 / 吊锅蒸汽：两个发射点、共 16 个软贴片 Sprite（纯装饰；calm/lite 不建）
   const puffs = [];
   if (!lite && !calm) {
-    const pc = document.createElement('canvas');
-    pc.width = pc.height = 64;
-    const sg = pc.getContext('2d');
-    const grd = sg.createRadialGradient(32, 32, 3, 32, 32, 30);
-    grd.addColorStop(0, 'rgba(255,255,255,0.92)');
-    grd.addColorStop(0.45, 'rgba(255,255,255,0.42)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    sg.fillStyle = grd;
-    sg.fillRect(0, 0, 64, 64);
-    const ptex = new THREE.CanvasTexture(pc);
-    ptex.colorSpace = THREE.SRGBColorSpace;
+    const ptex = radialGradientTexture({
+      size: 64, r0: 3, r1: 30,
+      stops: [[0, [255, 255, 255, 0.92]], [0.45, [255, 255, 255, 0.42]], [1, [255, 255, 255, 0]]],
+    });
     const mkEmitter = (x, y, z, { n, life, rise, size, opacity, color, drift }) => {
       for (let i = 0; i < n; i++) {
         const mat = new THREE.SpriteMaterial({

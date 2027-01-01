@@ -18,8 +18,8 @@
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
-<link rel="stylesheet" href="./style.css?v=1.10.3">
-<link rel="stylesheet" href="./theme.css?v=1.10.3">
+<link rel="stylesheet" href="./style.css?v=1.10.4">
+<link rel="stylesheet" href="./theme.css?v=1.10.4">
 <!-- 首屏关键资源提前建连/预取：3D 引擎是最大的单个文件（671 KB），
      main.js 要等 theme-boot 的两次 fetch 之后才 import 它 —— 不预热的话这段时间网络空转。
      ★ 只在真的支持 WebGL2 时才预取：没有 WebGL2 的访客会被 theme-boot 降级到「列表模式」，
@@ -38,7 +38,7 @@
   } catch (e) { /* 探测失败就当没有 WebGL2：农场起不来会走列表降级 */ }
 </script>
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/addons/" } }</script>
-<script type="module" src="./js/theme-boot.js?v=1.10.3"></script>
+<script type="module" src="./js/theme-boot.js?v=1.10.4"></script>
 </head>
 <body>
 <div id="app"></div>
@@ -63,6 +63,7 @@
 
     <div id="tools">
       <button id="btn-probes" type="button" title="探针列表（Tab）：这台站监控的所有服务器" aria-label="探针列表" aria-controls="plist" aria-expanded="false">🖥</button>
+      <a id="btn-admin" class="hidden" href="/admin/" title="管理后台（仅授权网络可访问）" aria-label="管理后台">🛠</a>
     </div>
   </div>
 
@@ -102,22 +103,22 @@
      ⚠ 不声明 aria-modal="true"：这个面板没有焦点陷阱，Tab 还会被站点语义劫持成「开/关面板」——
      aria-modal 是对读屏的承诺（"外面不可交互"），在这里不成立。用 role="dialog" + 标签即可。 -->
 <div id="plist" class="hidden" role="dialog" aria-labelledby="plist-title">
-  <div class="sheet">
+  <div class="sheet" tabindex="-1">
     <header>
       <button id="plist-back" class="hidden" type="button" title="返回列表" aria-label="返回列表">←</button>
       <h3 id="plist-title">🖥 探针列表</h3>
       <span id="plist-sum"></span>
-      <a id="plist-admin" href="/admin/" title="管理后台（仅授权网络可访问）">⚙ 后台</a>
+      <a id="plist-admin" class="hidden" href="/admin/" title="管理后台（仅授权网络可访问）">🛠 后台</a>
       <button id="plist-close" type="button" title="关闭（Tab / Esc）" aria-label="关闭">✕</button>
     </header>
     <div id="plist-body"></div>
     <div id="plist-detail" class="hidden"></div>
     <p class="note" id="plist-note">点任意一张卡片看这台机器的详情 · 数据每 6 秒刷新 · Tab 开关本面板</p>
-    <p class="note" id="theme-credit">Theme: <a href="https://github.com/akanotanin/monitor-theme-niwatori" target="_blank" rel="noopener">Niwatori</a> · for Monitor.</p>
+    <p class="note" id="theme-credit"><a href="https://github.com/akanotanin/monitor-theme-niwatori" target="_blank" rel="noopener">Niwatori / Monitor</a></p>
   </div>
 </div>
 
-<!-- 农场页脚：主题署名（Monitor 主题惯例「Theme: …」）；列表页也有一份。 -->
-<p id="theme-footer">Theme: <a href="https://github.com/akanotanin/monitor-theme-niwatori" target="_blank" rel="noopener">Niwatori</a> · for Monitor.</p>
+<!-- 农场页脚：主题署名（进入游戏后才显示；列表页也有一份）。 -->
+<p id="theme-footer"><a href="https://github.com/akanotanin/monitor-theme-niwatori" target="_blank" rel="noopener">Niwatori / Monitor</a></p>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // HUD：顶栏、啄倒榜、播报、自身状态、详情抽屉（纯 canvas 画图，不引图表库）
-import { fmtBytes, fmtRate, fmtPct, fmtUptime, fmtAgoSec, seenAgo, shortCpu, CONF } from './data.js?v=1.10.3';
-import { PROBES } from './config.js?v=1.10.3';
+import { fmtBytes, fmtRate, fmtPct, fmtUptime, fmtAgoSec, seenAgo, shortCpu, CONF } from './data.js?v=1.10.4';
+import { PROBES } from './config.js?v=1.10.4';
 // 数值表走 creatures.js 而不是 goose.js / dog.js：那两个模块要建 3D 模型、会拖进 three，
 // 而 HUD（以及无 3D 的列表降级）只需要几个数字。
-import { GOOSE, DOG } from './creatures.js?v=1.10.3';
+import { GOOSE, DOG } from './creatures.js?v=1.10.4';
 
 const $ = (id) => document.getElementById(id);
 const PALETTE = ['#63b6ff', '#7ddc6a', '#ffd166', '#ff8f6b', '#c792ea', '#4dd0e1', '#f06292', '#aed581', '#fff176'];
@@ -105,9 +105,10 @@ export class Hud {
     this.plistTitle.textContent = '🖥 探针列表';
     this._plistSig = '';
     this.renderProbes(true);
-    // 读屏/键盘用户：打开时把焦点移进面板（Tab 仍是站长定的「直接开关」，这里不改语义）
+    // 读屏 / 键盘用户：打开时把焦点接进面板（落在容器本身，不画焦点圈，也不自动选中「×」/「后台」）
     $('btn-probes')?.setAttribute('aria-expanded', 'true');
-    setTimeout(() => { try { $('plist-close')?.focus({ preventScroll: true }); } catch { /* 老浏览器 */ } }, 0);
+    const sheet = this.plist.querySelector('.sheet');
+    setTimeout(() => { try { sheet?.focus({ preventScroll: true }); } catch { /* 老浏览器 */ } }, 0);
     // 指针锁定时点不到按钮，但 Tab 也走这条路 —— 统一解锁
     if (document.pointerLockElement) document.exitPointerLock?.();
   }

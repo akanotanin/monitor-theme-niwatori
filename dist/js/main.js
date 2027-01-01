@@ -1,20 +1,20 @@
 // 总装：渲染器、第三人称操控、输入（鼠标/键盘/触屏）、NPC 数据绑定、主循环
 import * as THREE from 'three';
-import { Farm, CONF } from './data.js?v=1.10.3';
-import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.10.3';
-import { Chicken } from './chicken.js?v=1.10.3';
-import { Npc } from './npc.js?v=1.10.3';
-import { Goose, GOOSE } from './goose.js?v=1.10.3';
-import { Dog, DOG } from './dog.js?v=1.10.3';
-import { Hud } from './hud.js?v=1.10.3';
-import { Net } from './net.js?v=1.10.3';
-import { SoloFarm } from './solo.js?v=1.10.3';
-import { Feathers, Dust } from './feathers.js?v=1.10.3';
-import { Sfx } from './sfx.js?v=1.10.3';
-import { decorate } from './models.js?v=1.10.3';
-import { LITE, CALM } from './prefs.js?v=1.10.3';
-import { createPost } from './post.js?v=1.10.3';
-import * as CFG from './config.js?v=1.10.3';
+import { Farm, CONF } from './data.js?v=1.10.4';
+import { buildScene, resolveCollision, BOUNDS, groundHeight } from './world.js?v=1.10.4';
+import { Chicken } from './chicken.js?v=1.10.4';
+import { Npc } from './npc.js?v=1.10.4';
+import { Goose, GOOSE } from './goose.js?v=1.10.4';
+import { Dog, DOG } from './dog.js?v=1.10.4';
+import { Hud } from './hud.js?v=1.10.4';
+import { Net } from './net.js?v=1.10.4';
+import { SoloFarm } from './solo.js?v=1.10.4';
+import { Feathers, Dust } from './feathers.js?v=1.10.4';
+import { Sfx } from './sfx.js?v=1.10.4';
+import { decorate } from './models.js?v=1.10.4';
+import { LITE, CALM } from './prefs.js?v=1.10.4';
+import { createPost } from './post.js?v=1.10.4';
+import * as CFG from './config.js?v=1.10.4';
 
 const $ = (id) => document.getElementById(id);
 // 触屏笔记本的 Chrome/Edge 也常暴露 ontouchstart（但主指针仍是鼠标）：
@@ -100,21 +100,20 @@ canvas.addEventListener('webglcontextrestored', () => {
   lastT = performance.now();
   hud.banner('图形已恢复', 1800);
 }, false);
-// 管理后台入口：前端不假设「这站一定挂在 monitor hub 上」—— 探测一次同域 /admin，
-// 404 就把它藏掉（挂到没有后台的站点上时别给人一个死链）；403/401 说明后台在、只是不让进，照常显示。
-// 哪吒的后台是 /dashboard（且可能不在农场这个域名下），没有可对应的同源入口 → 直接藏掉。
-// 用 CONF.source（data.js 实际生效的数据源，CP_OPTIONS.source 可覆盖 config.js），
-// 不要只看 config.js——否则自测/手动覆盖时会和数据源对不上。
+// 管理后台入口（面板里 + 左上角工具栏）：前端不假设「这站一定挂在 monitor hub 上」——
+// 先藏起来，探测一次同域 /admin，非 404（含 401/403：后台在、只是不让进）再显示两处入口；
+// 404 就保持隐藏，别给人一个死链。哪吒的后台是 /dashboard 且可能不同源 → 直接藏掉。
+// 探测失败（网络问题）按「后台存在」处理：显示，不误伤。
 if (CONF.source === 'nezha') {
-  $('plist-admin')?.classList.add('hidden');
+  for (const id of ['plist-admin', 'btn-admin']) $(id)?.classList.add('hidden');
 } else {
   (async () => {
-    const a = $('plist-admin');
-    if (!a) return;
-    try {
-      const r = await fetch(a.getAttribute('href'), { method: 'HEAD', cache: 'no-store' });
-      if (r.status === 404) a.classList.add('hidden');
-    } catch { /* 探测失败就保留：多半是网络问题，不代表没有后台 */ }
+    const links = ['plist-admin', 'btn-admin'].map((id) => $(id)).filter(Boolean);
+    if (!links.length) return;
+    for (const a of links) { a.setAttribute('href', '/admin/'); a.classList.add('hidden'); }
+    let status = 0;
+    try { status = (await fetch('/admin/', { method: 'HEAD', cache: 'no-store' })).status; } catch { status = 0; }
+    if (status !== 404) links.forEach((a) => a.classList.remove('hidden'));
   })();
 }
 const net = new Net(new URLSearchParams(location.search).get('ws') || './ws');
@@ -327,7 +326,13 @@ function camSweep(ox, oy, oz, dx, dy, dz) {
         if (t0 > t1) ok = false;
       }
     }
-    if (ok && t0 > 0.02 && t0 < tmin) { tmin = t0; camHitRoot = b[6] || null; }
+    if (ok) {
+      if (t0 <= 0.02) {
+        // 视线起点已在遮挡盒里（站在树冠 / 屋檐下）：同样要淡出这根，
+        // 否则镜头一转进树叶/墙里，整棵树不透明糊满屏，像视角突然闪到别处
+        if (b[6] && tmin > 0) { tmin = 0; camHitRoot = b[6]; }
+      } else if (t0 < tmin) { tmin = t0; camHitRoot = b[6] || null; }
+    }
   }
   return tmin;
 }
@@ -394,22 +399,36 @@ canvas.addEventListener('mousedown', (e) => {
   else if (e.button === 2) doWing();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+let lockAt = 0;                   // 指针锁定的时刻：锁定后极短时间内的首个位移常是异常大值
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
+  if (locked) lockAt = performance.now();
 });
+// 视角防跳：单次鼠标事件位移过大（指针离开窗口再从别处回来 / 指针锁定首帧毛刺）时丢弃或限幅，
+// 否则一次异常就能把镜头甩到另一个角度，眼睛很难受。正常的小幅移动仍然 1:1 跟手。
+const clampTurn = (v) => Math.max(-140, Math.min(140, v));
+const isSpike = (v, lim) => !Number.isFinite(v) || Math.abs(v) > lim;
 addEventListener('mousemove', (e) => {
   if (locked) {
-    camYaw -= e.movementX * 0.0026;
-    camPitch = Math.min(1.25, Math.max(0.06, camPitch + e.movementY * 0.0022));
+    if (performance.now() - lockAt < 120) return;
+    const mx = e.movementX || 0, my = e.movementY || 0;
+    if (isSpike(mx, 480) || isSpike(my, 480)) return;
+    camYaw -= clampTurn(mx) * 0.0026;
+    camPitch = Math.min(1.25, Math.max(0.06, camPitch + clampTurn(my) * 0.0022));
   } else if (dragging) {
-    dragMoved += Math.abs(e.clientX - lastX) + Math.abs(e.clientY - lastY);
-    camYaw -= (e.clientX - lastX) * 0.005;
-    camPitch = Math.min(1.25, Math.max(0.06, camPitch + (e.clientY - lastY) * 0.004));
+    if (!(e.buttons & 2)) { dragging = false; return; }     // 在窗口外松开右键再回来：别继续转视角
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
     lastX = e.clientX; lastY = e.clientY;
+    if (isSpike(dx, 260) || isSpike(dy, 260)) return;       // 跨窗大跳：这一帧丢弃，不改变视角
+    dragMoved += Math.abs(dx) + Math.abs(dy);
+    camYaw -= clampTurn(dx) * 0.005;
+    camPitch = Math.min(1.25, Math.max(0.06, camPitch + clampTurn(dy) * 0.004));
   }
 });
 canvas.addEventListener('mousedown', (e) => { if (!locked && e.button === 2) { dragging = true; lastX = e.clientX; lastY = e.clientY; } });
 addEventListener('mouseup', () => { dragging = false; });
+addEventListener('blur', () => { dragging = false; });
+document.addEventListener('mouseleave', () => { dragging = false; });
 // 滚轮：面板里是滚详情（不该顺手把相机缩放也改了）—— 目标是 #plist 里的内容就直接放过
 addEventListener('wheel', (e) => {
   if (e.target?.closest?.('#plist')) return;

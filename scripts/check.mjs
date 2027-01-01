@@ -216,7 +216,7 @@ if (index) {
   else ok('title 占位符');
   if (!/<base href="\/">/.test(index)) err('dist/index.html: 缺 <base href="/">（SPA 深链刷新时相对路径会 404）');
   else ok('base href="/"');
-  if (!/Theme:\s*<a[^>]*>Niwatori<\/a>/i.test(index)) err('dist/index.html: 缺主题署名（Theme: Niwatori）');
+  if (!/<a[^>]+href="https:\/\/github\.com\/akanotanin\/monitor-theme-niwatori"[^>]*>Niwatori \/ Monitor<\/a>/.test(index)) err('dist/index.html: 缺主题署名（整体链接 Niwatori / Monitor）');
   else ok('主题署名');
   if (!/href="https:\/\/github\.com\/akanotanin\/monitor-theme-niwatori"/.test(index)) err('dist/index.html: Niwatori 署名链接不是主题仓库');
   else ok('署名链接 → monitor-theme-niwatori');

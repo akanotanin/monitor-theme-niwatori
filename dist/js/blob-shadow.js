@@ -7,19 +7,14 @@
 // 每个角色各建一份几何/材质/贴图（代价极小），这样各角色的 dispose() 照旧
 // 遍历自己 group 释放资源，不会出现共享材质被一只鸡释放掉、别只鸡变白的问题。
 import * as THREE from 'three';
+import { radialGradientTexture } from './soft-tex.js?v=1.10.4';
 
 export function addBlobShadow(parent, rx, rz, y = 0.018) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
-  grd.addColorStop(0, 'rgba(20, 28, 16, 0.56)');
-  grd.addColorStop(0.52, 'rgba(20, 28, 16, 0.28)');
-  grd.addColorStop(1, 'rgba(20, 28, 16, 0)');
-  g.fillStyle = grd;
-  g.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  // 纯像素 DataTexture：Safari 会给半透明 canvas 像素加噪，阴影边缘会出彩点
+  const tex = radialGradientTexture({
+    size: 64, r0: 2, r1: 31,
+    stops: [[0, [20, 28, 16, 0.56]], [0.52, [20, 28, 16, 0.28]], [1, [20, 28, 16, 0]]],
+  });
   const mat = new THREE.MeshBasicMaterial({
     map: tex, transparent: true, opacity: 0.85, depthWrite: false,
     toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,

@@ -2,20 +2,22 @@
 // 80 个精灵循环复用，没有就绪的粒子时静默丢弃（不新建对象，避免 GC 抖动）。
 
 import * as THREE from 'three';
+import { radialGradientTexture, pixelTexture } from './soft-tex.js?v=1.10.4';
 
 function featherTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
-  g.fillStyle = '#fff';
-  g.beginPath();
-  g.ellipse(16, 16, 5, 13, 0, 0, Math.PI * 2);
-  g.fill();
-  g.strokeStyle = 'rgba(200,190,170,0.9)';
-  g.beginPath(); g.moveTo(16, 4); g.lineTo(16, 28); g.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // 纯像素 DataTexture（Safari 会给半透明 canvas 加噪，羽毛边缘会出彩点）
+  return pixelTexture(32, (x, y, data, i) => {
+    const dx = x - 16, dy = y - 16;
+    const q = Math.hypot(dx / 5, dy / 13);
+    const cov = Math.max(0, Math.min(1, (1 - q) * 5));
+    let r = 255, g = 255, b = 255;
+    if (Math.abs(dx) <= 0.65 && Math.abs(dy) <= 12) {
+      // 羽轴：rgba(200,190,170,0.9) 叠在白底上
+      r = 255 * 0.1 + 200 * 0.9; g = 255 * 0.1 + 190 * 0.9; b = 255 * 0.1 + 170 * 0.9;
+    }
+    data[i] = Math.round(r); data[i + 1] = Math.round(g); data[i + 2] = Math.round(b);
+    data[i + 3] = Math.round(cov * 255);
+  });
 }
 
 export class Feathers {
@@ -88,18 +90,10 @@ export class Feathers {
 // 独立于羽毛池，因为两者的运动规律不同（尘是向外炸开、慢慢升腾淡出）。
 // ---------------------------------------------------------------------------
 function dustTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grd.addColorStop(0, 'rgba(226,214,186,0.95)');
-  grd.addColorStop(0.55, 'rgba(206,192,160,0.45)');
-  grd.addColorStop(1, 'rgba(200,186,152,0)');
-  g.fillStyle = grd;
-  g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  return radialGradientTexture({
+    size: 64, r0: 2, r1: 30,
+    stops: [[0, [226, 214, 186, 0.95]], [0.55, [206, 192, 160, 0.45]], [1, [200, 186, 152, 0]]],
+  });
 }
 
 export class Dust {

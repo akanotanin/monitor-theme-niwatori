@@ -4,6 +4,7 @@
 // 用一个 THREE.Points（1 次 draw call）：位置在 BufferAttribute 里就地更新，不分配新对象。
 // 粒子铺满整个场地（±30 m、0~15 m 高），落到地面就回到顶部换一个位置重新下。
 import * as THREE from 'three';
+import { radialGradientTexture, pixelTexture } from './soft-tex.js?v=1.10.4';
 
 // 每季的粒子配置：数量 [桌面, 手机]、颜色、大小、下落速度、横向漂移、摆动、透明度、形状
 const CONF = {
@@ -14,27 +15,24 @@ const CONF = {
 const SPAN = 30;     // 粒子铺开的半宽（覆盖整个场地）
 const TOP = 15;      // 生成高度
 
-/** 粒子贴图：雪花是柔边圆点，花瓣/落叶是一片歪着的椭圆 */
+/** 粒子贴图（纯像素 DataTexture，避开 Safari 画布加噪）：
+ *  雪花是柔边圆点，花瓣/落叶是一片旋转 0.6 rad 的椭圆。 */
 function particleTexture(kind) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const g = c.getContext('2d');
   if (kind === 'dot') {
-    const grd = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-    grd.addColorStop(0, 'rgba(255,255,255,1)');
-    grd.addColorStop(0.55, 'rgba(255,255,255,0.85)');
-    grd.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = grd;
-    g.beginPath(); g.arc(16, 16, 15, 0, 6.29); g.fill();
-  } else {
-    g.translate(16, 16);
-    g.rotate(0.6);
-    g.fillStyle = 'rgba(255,255,255,0.95)';
-    g.beginPath(); g.ellipse(0, 0, 12, 6, 0, 0, 6.29); g.fill();
+    return radialGradientTexture({
+      size: 32, r0: 1, r1: 15,
+      stops: [[0, [255, 255, 255, 1]], [0.55, [255, 255, 255, 0.85]], [1, [255, 255, 255, 0]]],
+    });
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const co = Math.cos(0.6), si = Math.sin(0.6);
+  return pixelTexture(32, (x, y, data, i) => {
+    const dx = x - 16, dy = y - 16;
+    const u = dx * co + dy * si, v = -dx * si + dy * co;
+    const q = Math.hypot(u / 12, v / 6);
+    const cov = Math.max(0, Math.min(1, (1 - q) * 6));
+    data[i] = 255; data[i + 1] = 255; data[i + 2] = 255;
+    data[i + 3] = Math.round(0.95 * cov * 255);
+  });
 }
 
 /**

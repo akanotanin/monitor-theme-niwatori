@@ -31,7 +31,7 @@
 
 需要 **Monitor hub 1.5.2+**（`/api/me`、`/api/nodes`、`/api/nodes/{id}/metrics`、`/api/themes/<short>/config` 与 SPA 回退都在这个版本里）。
 
-1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.10.3.tar.gz`
+1. 从 [Releases](https://github.com/akanotanin/monitor-theme-niwatori/releases/latest) 下载 `monitor-theme-niwatori-1.10.4.tar.gz`
 2. 在 **后台 → 主题** 里上传这个 tar.gz
 3. 以后升级：在主题卡片上点 **从 GitHub 更新**
 
